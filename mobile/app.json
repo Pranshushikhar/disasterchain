@@ -71,7 +71,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "https://disasterchain.vercel.app/api",
+      "apiUrl": "https://disasterchain.pages.dev/api",
       "router": {},
       "eas": {
         "projectId": "4c4d9a8d-88ce-441c-ad81-8f66466b031c"

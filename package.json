@@ -5,6 +5,8 @@
   "description": "DisasterChain - Decentralized Disaster Response and Transparency Platform",
   "scripts": {
     "build": "cd backend && npm install",
+    "build:frontend": "cd frontend && npm install && npm run build",
+    "build:pages": "cd frontend && npm install && npm run build",
     "start": "node backend/server.js"
   },
   "engines": {

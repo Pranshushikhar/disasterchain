@@ -46,7 +46,7 @@ describe('DisasterChain Core Smoke Tests', () => {
       return true;
     };
 
-    it('plays intro on fresh site root load (https://disasterchain.vercel.app /)', () => {
+    it('plays intro on fresh site root load (https://disasterchain.pages.dev /)', () => {
       expect(shouldShowIntro('/', '')).toBe(true);
       expect(shouldShowIntro('', '')).toBe(true);
       expect(shouldShowIntro('/dashboard', '')).toBe(true);

@@ -1,0 +1,7 @@
+name = "disasterchain"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "frontend/build"
+
+[vars]
+REACT_APP_SITE_URL = "https://disasterchain.pages.dev"

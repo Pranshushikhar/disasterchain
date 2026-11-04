@@ -27,6 +27,7 @@ app.use(
 const allowedOrigins = [
   'http://localhost:3000',
   'http://localhost:5000',
+  'https://disasterchain.pages.dev',
   'https://disasterchain.vercel.app',
   process.env.FRONTEND_URL,
 ].filter(Boolean);
@@ -38,6 +39,7 @@ app.use(
       if (!origin) return callback(null, true);
       if (
         allowedOrigins.includes(origin) ||
+        origin.endsWith('.pages.dev') ||
         origin.endsWith('.vercel.app') ||
         process.env.NODE_ENV !== 'production'
       ) {

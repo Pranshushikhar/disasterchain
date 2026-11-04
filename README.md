@@ -223,3 +223,67 @@ DisasterChain includes 1-click **Demo Login buttons** on the landing and login p
 8. **Blockchain Transparency Ledger**: Open **Transparency Ledger**, search transactions, click **"View Blockchain Record"** to inspect cryptographic SHA-256 block proofs.
 9. **Low-Connectivity Mode**: Open **Low-Connectivity Support**, review cached emergency numbers, and inspect the SMS emergency dispatch generator.
 10. **Admin Portal**: Logout and log in with **"🛡️ Demo Admin"** -> open **Admin Dashboard** -> update an SOS status to "In Progress" / "Resolved", broadcast a new emergency alert, and log a relief shipment to mint a new block on the ledger.
+
+---
+
+## 🚀 Production Cloudflare Pages Deployment Guide
+
+DisasterChain is architected for continuous global delivery on **Cloudflare Pages** (frontend SPA + edge Pages Functions) paired with **Render** (Node.js/Express backend).
+
+### 1. Cloudflare Pages Dashboard Configuration
+
+1. In the **Cloudflare Dashboard**, navigate to **Workers & Pages** -> **Create application** -> **Pages** -> **Connect to Git**.
+2. Select the DisasterChain repository and branch (`main`).
+3. Set your build configuration according to your preferred root layout:
+
+#### Option A: Root Directory set to `frontend` (Recommended)
+- **Project name**: `disasterchain`
+- **Framework preset**: `Create React App`
+- **Root directory**: `frontend`
+- **Build command**: `npm run build`
+- **Build output directory**: `build`
+
+#### Option B: Root Directory set to Repository Root (`.`)
+- **Project name**: `disasterchain`
+- **Framework preset**: `None`
+- **Root directory**: `/`
+- **Build command**: `npm run build:frontend`
+- **Build output directory**: `frontend/build`
+
+### 2. Cloudflare Pages Environment Variables
+
+Under **Settings** -> **Environment variables**, configure:
+
+| Variable Name | Environment | Value / Description |
+| :--- | :--- | :--- |
+| `NODE_VERSION` | Production & Preview | `20.17.0` (Ensures Node.js 20 runtime compatibility) |
+| `REACT_APP_API_URL` | Production & Preview | `https://disasterrchain-backend.onrender.com/api` (or `/api` if utilizing Cloudflare edge proxy) |
+| `REACT_APP_SITE_URL` | Production | `https://disasterchain.pages.dev` (or your verified custom domain) |
+| `BACKEND_URL` *(Optional)* | Production & Preview | `https://disasterrchain-backend.onrender.com` (Target backend origin for edge Functions) |
+
+### 3. Cloudflare Pages Routing & Headers Architecture
+
+- **SPA Client-Side Routing**: Handled via `frontend/public/_redirects`:
+  ```text
+  /api/*  https://disasterrchain-backend.onrender.com/api/:splat  200
+  /*      /index.html                                            200
+  ```
+  Every route refresh (`/weather`, `/safety`, `/shelters`, `/academy`, `/incidents`, `/admin`, `/transparency`) resolves with HTTP 200 without 404 errors.
+- **Security & Caching Headers**: Handled via `frontend/public/_headers`:
+  - `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`.
+  - Immutable 1-year caching for fingerprinted assets (`/static/*`).
+  - Instant cache revalidation (`max-age=0, must-revalidate`) for `index.html` and `sw.js`.
+  - Proper MIME types for `manifest.webmanifest` and Android Digital Asset Links (`.well-known/assetlinks.json`).
+- **Edge API Gateway (Pages Functions)**:
+  `functions/api/[[path]].js` transparently proxies `/api/*` calls from the Pages domain to Render with request body streaming, header forwarding (`cf-connecting-ip`), and edge CORS preflight handling.
+
+### 4. Custom Domain & DNS Setup
+
+1. In Cloudflare Pages, go to **Custom domains** -> **Set up a domain**.
+2. Enter your apex domain (`disasterchain.org`) or subdomain (`app.disasterchain.org`).
+3. If using Cloudflare DNS: Cloudflare will automatically configure the CNAME / ALIAS record pointing to `<project>.pages.dev`.
+4. If using an external DNS provider:
+   - **Subdomain**: Create a `CNAME` record: `Host: app`, `Value: disasterchain.pages.dev`.
+   - **Apex Domain**: Create an `ALIAS` / `ANAME` or CNAME flattening record pointing to `disasterchain.pages.dev`.
+5. Under **SSL/TLS**: Ensure the encryption mode is set to **Full (strict)**.
+

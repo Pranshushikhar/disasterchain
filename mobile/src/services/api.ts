@@ -30,7 +30,7 @@ const getApiBaseUrl = (): string => {
     return 'http://localhost:5000/api';
   }
 
-  return 'https://disasterchain.vercel.app/api';
+  return 'https://disasterchain.pages.dev/api';
 };
 
 export const API_BASE_URL = getApiBaseUrl();

@@ -1,0 +1,40 @@
+# ==============================================================================
+# Cloudflare Pages Custom HTTP Headers for DisasterChain
+# ==============================================================================
+
+# Global Security & Privacy Headers applied across all responses
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Permissions-Policy: geolocation=(self), microphone=(self)
+
+# Immutable long-term caching for hashed static assets (JS, CSS, Media)
+/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# SPA HTML Entry Point - Revalidate immediately so new deployments update atomically
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Progressive Web App (PWA) Service Worker - Never serve stale workers
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Progressive Web App Manifests
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=0, must-revalidate
+  Access-Control-Allow-Origin: *
+
+/manifest.json
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=0, must-revalidate
+  Access-Control-Allow-Origin: *
+
+# Android Digital Asset Links for Trusted Web Activity (TWA) verification
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400

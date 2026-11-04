@@ -152,7 +152,7 @@ export const shareEmergencyInfo = async ({ title, text, url }) => {
       await Share.share({
         title: title || 'DisasterChain Emergency Alert',
         text: text || '',
-        url: url || 'https://disasterchain.vercel.app',
+        url: url || (typeof window !== 'undefined' ? window.location.origin : 'https://disasterchain.pages.dev'),
         dialogTitle: 'Share DisasterChain Emergency Info',
       });
       return true;

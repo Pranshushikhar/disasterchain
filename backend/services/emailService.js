@@ -16,7 +16,7 @@ const getFrontendUrl = () => {
   if (process.env.FRONTEND_URL) {
     return process.env.FRONTEND_URL.replace(/\/+$/, '');
   }
-  return 'https://disasterchain.vercel.app';
+  return 'https://disasterchain.pages.dev';
 };
 
 const getFromEmail = () => {
@@ -720,7 +720,7 @@ exports.checkEmailConfigStatus = () => {
   return {
     RESEND_API_KEY: process.env.RESEND_API_KEY ? '✓ configured' : '✗ missing',
     EMAIL_FROM: process.env.EMAIL_FROM ? '✓ configured' : '✓ configured (default: onboarding@resend.dev)',
-    FRONTEND_URL: process.env.FRONTEND_URL ? '✓ configured' : '✓ configured (default: https://disasterchain.vercel.app)',
+    FRONTEND_URL: process.env.FRONTEND_URL ? '✓ configured' : '✓ configured (default: https://disasterchain.pages.dev / https://disasterchain.vercel.app)',
   };
 };
 
