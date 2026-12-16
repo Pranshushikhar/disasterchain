@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Function: DisasterChain Edge API Gateway
+ * Cloudflare Pages Function: DisasterChain Edge API Gateway (Free Plan)
  *
  * Catches all requests directed to /api/* and proxies them to the
  * DisasterChain backend service (Express on Render) with:
@@ -12,22 +12,28 @@
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
+  const requestOrigin = request.headers.get('Origin');
 
   // Fast CORS preflight handling at Cloudflare edge
   if (request.method === 'OPTIONS') {
+    const preflightHeaders = {
+      'Access-Control-Allow-Origin': requestOrigin || '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, PATCH, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-disasterchain-cached',
+      'Access-Control-Max-Age': '86400',
+    };
+    if (requestOrigin) {
+      preflightHeaders['Access-Control-Allow-Credentials'] = 'true';
+      preflightHeaders['Vary'] = 'Origin';
+    }
     return new Response(null, {
       status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, PATCH, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-disasterchain-cached',
-        'Access-Control-Max-Age': '86400',
-      },
+      headers: preflightHeaders,
     });
   }
 
   // Derive target backend origin:
-  // 1. env.BACKEND_URL (Cloudflare Pages dashboard environment variable)
+  // 1. env.BACKEND_URL (Cloudflare Pages dashboard / wrangler.toml variable)
   // 2. env.REACT_APP_API_URL stripped of /api
   // 3. Fallback to production Render service
   const backendOrigin = (
@@ -39,8 +45,9 @@ export async function onRequest(context) {
   // Target backend endpoint preserving exact pathname and query parameters
   const targetUrl = new URL(url.pathname + url.search, backendOrigin);
 
-  // Clone and forward request headers
+  // Clone and forward request headers (avoid forwarding Host header of pages.dev to Render)
   const forwardHeaders = new Headers(request.headers);
+  forwardHeaders.delete('host');
   forwardHeaders.set('X-Forwarded-Host', url.host);
   forwardHeaders.set('X-Forwarded-Proto', url.protocol.replace(':', ''));
   const clientIp = request.headers.get('cf-connecting-ip');
@@ -64,8 +71,13 @@ export async function onRequest(context) {
 
     // Clone response headers and enforce CORS
     const responseHeaders = new Headers(backendResponse.headers);
-    responseHeaders.set('Access-Control-Allow-Origin', '*');
-    responseHeaders.set('Access-Control-Allow-Credentials', 'true');
+    if (requestOrigin) {
+      responseHeaders.set('Access-Control-Allow-Origin', requestOrigin);
+      responseHeaders.set('Access-Control-Allow-Credentials', 'true');
+      responseHeaders.set('Vary', 'Origin');
+    } else {
+      responseHeaders.set('Access-Control-Allow-Origin', '*');
+    }
 
     return new Response(backendResponse.body, {
       status: backendResponse.status,
@@ -84,7 +96,7 @@ export async function onRequest(context) {
         status: 502,
         headers: {
           'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Origin': requestOrigin || '*',
         },
       }
     );

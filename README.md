@@ -258,15 +258,14 @@ Under **Settings** -> **Environment variables**, configure:
 | :--- | :--- | :--- |
 | `NODE_VERSION` | Production & Preview | `20.17.0` (Ensures Node.js 20 runtime compatibility) |
 | `REACT_APP_API_URL` | Production & Preview | `https://disasterrchain-backend.onrender.com/api` (or `/api` if utilizing Cloudflare edge proxy) |
-| `REACT_APP_SITE_URL` | Production | `https://disasterchain.pages.dev` (or your verified custom domain) |
+| `REACT_APP_SITE_URL` | Production | `https://disasterchain.pages.dev` (Free Cloudflare `*.pages.dev` subdomain) |
 | `BACKEND_URL` *(Optional)* | Production & Preview | `https://disasterrchain-backend.onrender.com` (Target backend origin for edge Functions) |
 
 ### 3. Cloudflare Pages Routing & Headers Architecture
 
 - **SPA Client-Side Routing**: Handled via `frontend/public/_redirects`:
   ```text
-  /api/*  https://disasterrchain-backend.onrender.com/api/:splat  200
-  /*      /index.html                                            200
+  /*  /index.html  200
   ```
   Every route refresh (`/weather`, `/safety`, `/shelters`, `/academy`, `/incidents`, `/admin`, `/transparency`) resolves with HTTP 200 without 404 errors.
 - **Security & Caching Headers**: Handled via `frontend/public/_headers`:
@@ -274,16 +273,13 @@ Under **Settings** -> **Environment variables**, configure:
   - Immutable 1-year caching for fingerprinted assets (`/static/*`).
   - Instant cache revalidation (`max-age=0, must-revalidate`) for `index.html` and `sw.js`.
   - Proper MIME types for `manifest.webmanifest` and Android Digital Asset Links (`.well-known/assetlinks.json`).
-- **Edge API Gateway (Pages Functions)**:
-  `functions/api/[[path]].js` transparently proxies `/api/*` calls from the Pages domain to Render with request body streaming, header forwarding (`cf-connecting-ip`), and edge CORS preflight handling.
+- **Edge API Gateway (Pages Functions — Free Plan)**:
+  `functions/api/[[path]].js` transparently proxies `/api/*` calls from `disasterchain.pages.dev` to Render with request body streaming, header forwarding (`cf-connecting-ip`), and edge CORS preflight handling.
 
-### 4. Custom Domain & DNS Setup
+### 4. Free Plan & `*.pages.dev` Subdomain Deployment
 
-1. In Cloudflare Pages, go to **Custom domains** -> **Set up a domain**.
-2. Enter your apex domain (`disasterchain.org`) or subdomain (`app.disasterchain.org`).
-3. If using Cloudflare DNS: Cloudflare will automatically configure the CNAME / ALIAS record pointing to `<project>.pages.dev`.
-4. If using an external DNS provider:
-   - **Subdomain**: Create a `CNAME` record: `Host: app`, `Value: disasterchain.pages.dev`.
-   - **Apex Domain**: Create an `ALIAS` / `ANAME` or CNAME flattening record pointing to `disasterchain.pages.dev`.
-5. Under **SSL/TLS**: Ensure the encryption mode is set to **Full (strict)**.
+- **Plan**: Cloudflare **Free** plan (`$0/month`, unlimited static bandwidth, automatic SSL/HTTPS, free `*.pages.dev` subdomain).
+- **Production URL**: `https://disasterchain.pages.dev/`
+- **Preview URLs**: Automatically generated per branch/PR under `https://<commit>.disasterchain.pages.dev/`.
+- **HTTPS**: Provisioned automatically by Cloudflare on `*.pages.dev` with no paid add-ons or custom domain required.
 

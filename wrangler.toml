@@ -5,3 +5,4 @@ pages_build_output_dir = "frontend/build"
 
 [vars]
 REACT_APP_SITE_URL = "https://disasterchain.pages.dev"
+BACKEND_URL = "https://disasterrchain-backend.onrender.com"

@@ -1,9 +1,6 @@
 # ==============================================================================
-# Cloudflare Pages Redirects & Rewrites for DisasterChain SPA
+# Cloudflare Pages Redirects & SPA Fallback for DisasterChain (Free Plan)
 # ==============================================================================
-# 1. Edge API Proxy Fallback (Routes client /api/* calls to Render backend)
-/api/*  https://disasterrchain-backend.onrender.com/api/:splat  200
-
-# 2. Single Page Application (SPA) Fallback
-# All direct URL navigations and refreshes are rewritten to index.html with HTTP 200
-/*      /index.html                                            200
+# Note: /api/* requests are handled at the edge by functions/api/[[path]].js
+# Static assets take precedence; all client-side React routes fall back to /index.html
+/*  /index.html  200
