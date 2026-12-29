@@ -1,296 +1,344 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { X, Home, Navigation, MapPin, RefreshCw } from 'lucide-react';
+import {
+  X,
+  Home,
+  Navigation,
+  Clock,
+  MapPin,
+} from 'lucide-react';
 import { fetchAffectedAreas, fetchIncidents, fetchShelters } from '../services/api';
 import { useDCLocation } from '../context/LocationContext';
 import { useTranslation } from '../i18n/i18n';
 
+// Minimalist, high-contrast pin icons
 const createCustomMarker = (type, color) =>
   L.divIcon({
     className: `dc-map-pin ${type}`,
-    html: `<div style="width:20px;height:20px;background-color:${color};border:2.5px solid #FFFFFF;border-radius:50%;box-shadow:0 2px 8px rgba(15,23,42,0.3);"></div>`,
-    iconSize: [20, 20],
-    iconAnchor: [10, 10],
+    html: `<div style="
+      width: 22px;
+      height: 22px;
+      background-color: ${color};
+      border: 3px solid #FFFDF8;
+      border-radius: 50%;
+      box-shadow: 0 4px 12px rgba(30, 39, 37, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    ">
+      <div style="width: 6px; height: 6px; background-color: #FFFDF8; border-radius: 50%;"></div>
+    </div>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
   });
 
 const icons = {
-  hazard: createCustomMarker('hazard', '#DC2626'),
-  incident: createCustomMarker('incident', '#B45309'),
-  shelter: createCustomMarker('shelter', '#0F766E'),
-  user: createCustomMarker('user', '#0F2942'),
+  hazard: createCustomMarker('hazard', '#C94B4B'),
+  incident: createCustomMarker('incident', '#B86F52'),
+  shelter: createCustomMarker('shelter', '#496B5A'),
+  user: createCustomMarker('user', '#263F35'),
 };
 
+// Map Recenter component
 function ChangeView({ center, zoom }) {
   const map = useMap();
   useEffect(() => {
-    if (center && center[0] != null && center[1] != null) {
-      map.setView(center, zoom);
-    }
+    map.setView(center, zoom);
   }, [center, zoom, map]);
   return null;
 }
 
-/**
- * Interactive GIS Map viewing only genuine backend Affected Areas, Incidents, and Shelters.
- */
 export default function ModernMapPage() {
   const { t } = useTranslation();
   const { coords, locationName, openCitySelector } = useDCLocation();
-  const [filter, setFilter] = useState('ALL');
+  const [filter, setFilter] = useState('ALL'); // 'ALL' | 'HAZARDS' | 'INCIDENTS' | 'SHELTERS'
   const [center, setCenter] = useState(() => [coords.lat, coords.lon]);
   const [selectedEntity, setSelectedEntity] = useState(null);
 
-  const [hazards, setHazards] = useState([]);
-  const [incidents, setIncidents] = useState([]);
-  const [shelters, setShelters] = useState([]);
-  const [loading, setLoading] = useState(true);
-
   useEffect(() => {
-    if (coords && coords.lat != null && coords.lon != null) {
+    if (coords && coords.lat && coords.lon) {
       setCenter([coords.lat, coords.lon]);
     }
   }, [coords]);
 
-  const formatUpdated = (val) => {
-    if (!val) return null;
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? null : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  };
+  const [hazards, setHazards] = useState([]);
+  const [incidents, setIncidents] = useState([]);
+  const [shelters, setShelters] = useState([]);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [aRes, iRes, sRes] = await Promise.allSettled([
-        fetchAffectedAreas(),
-        fetchIncidents(),
-        fetchShelters(),
-      ]);
-
-      if (aRes.status === 'fulfilled' && Array.isArray(aRes.value)) {
-        setHazards(
-          aRes.value
-            .map((a, idx) => {
-              const lat = Number(a.latitude ?? a.coordinates?.[1]);
-              const lon = Number(a.longitude ?? a.coordinates?.[0]);
-              if (isNaN(lat) || isNaN(lon)) return null;
-              return {
-                id: a._id || `area-${idx}`,
-                type: 'hazard',
-                title: a.name || a.areaName || 'Hazard Zone',
-                severity: a.severity || 'Moderate',
-                location: a.location || a.district || a.name,
-                source: a.source || 'Authority Zone Record',
-                updatedAt: a.updatedAt || a.createdAt || null,
-                coords: [lat, lon],
-                description: a.description || 'Affected hazard zone recorded by disaster authorities.',
-              };
-            })
-            .filter(Boolean)
-        );
-      } else {
-        setHazards([]);
-      }
-
-      if (iRes.status === 'fulfilled' && Array.isArray(iRes.value)) {
-        setIncidents(
-          iRes.value
-            .map((inc, idx) => {
-              const lat = Number(inc.latitude ?? inc.location?.coordinates?.[1]);
-              const lon = Number(inc.longitude ?? inc.location?.coordinates?.[0]);
-              if (isNaN(lat) || isNaN(lon)) return null;
-              return {
-                id: inc._id || `inc-${idx}`,
-                type: 'incident',
-                title: inc.title || 'Reported Incident',
-                severity: inc.severity || 'Moderate',
-                status: inc.verificationStatus || inc.status || 'Submitted',
-                source: inc.verificationStatus === 'Officially Verified' ? 'Verified Incident Record' : 'Community Report (Unverified)',
-                updatedAt: inc.updatedAt || inc.createdAt || null,
-                location: typeof inc.location === 'string' ? inc.location : inc.location?.address || 'Sector',
-                coords: [lat, lon],
-                description: inc.description || 'Incident report filed via DisasterChain.',
-              };
-            })
-            .filter(Boolean)
-        );
-      } else {
-        setIncidents([]);
-      }
-
-      if (sRes.status === 'fulfilled' && Array.isArray(sRes.value)) {
-        setShelters(
-          sRes.value
-            .map((sh, idx) => {
-              const lat = Number(sh.latitude ?? sh.coordinates?.[1]);
-              const lon = Number(sh.longitude ?? sh.coordinates?.[0]);
-              if (isNaN(lat) || isNaN(lon)) return null;
-              return {
-                id: sh._id || `sh-${idx}`,
-                type: 'shelter',
-                title: sh.name,
-                status: sh.status || 'Reported',
-                source: 'Shelter Directory',
-                updatedAt: sh.updatedAt || sh.createdAt || null,
-                capacity:
-                  sh.capacity != null && Number(sh.capacity) > 0
-                    ? `${Math.max(0, Number(sh.capacity) - (Number(sh.occupancy) || 0))} / ${sh.capacity} open`
-                    : 'Capacity unreported',
-                location: sh.address,
-                coords: [lat, lon],
-                description: Array.isArray(sh.facilities) ? sh.facilities.join(', ') : 'Emergency shelter facility',
-                phone: sh.phone,
-              };
-            })
-            .filter(Boolean)
-        );
-      } else {
-        setShelters([]);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Load real backend data (never fabricates hardcoded map markers)
   useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [aRes, iRes, sRes] = await Promise.allSettled([
+          fetchAffectedAreas(),
+          fetchIncidents(),
+          fetchShelters(),
+        ]);
+
+        if (aRes.status === 'fulfilled' && Array.isArray(aRes.value)) {
+          const mappedHazards = aRes.value
+            .map((a, i) => {
+              const rawLat = a.coordinates?.lat ?? a.latitude;
+              const rawLng = a.coordinates?.lng ?? a.longitude;
+              const lat = Number(rawLat);
+              const lng = Number(rawLng);
+              if (rawLat == null || rawLng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+              return {
+                id: a._id || `h-${i}`,
+                type: 'hazard',
+                title: a.areaName || a.name || a.title || 'Hazard Perimeter',
+                severity: a.riskLevel || a.severity || 'High',
+                category: a.hazardType || 'Hazard',
+                location: a.district || a.location || 'Observed Sector',
+                coords: [lat, lng],
+                source: a.source || 'Authority Hazard Zone',
+                description: a.description || 'Active risk perimeter under operational observation.',
+                time: a.updatedAt ? new Date(a.updatedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Live',
+              };
+            })
+            .filter(Boolean);
+          setHazards(mappedHazards);
+        }
+
+        if (iRes.status === 'fulfilled' && Array.isArray(iRes.value)) {
+          const mappedIncidents = iRes.value
+            .map((inc, i) => {
+              const rawLat = inc.location?.coordinates?.[1] ?? inc.latitude;
+              const rawLng = inc.location?.coordinates?.[0] ?? inc.longitude;
+              const lat = Number(rawLat);
+              const lng = Number(rawLng);
+              if (rawLat == null || rawLng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+              return {
+                id: inc._id || `i-${i}`,
+                type: 'incident',
+                title: inc.title || inc.category || 'Field Incident',
+                severity: inc.severity || 'Moderate',
+                category: inc.category || inc.type || 'Incident',
+                location: (typeof inc.location === 'string' ? inc.location : inc.location?.address) || 'Reported Location',
+                coords: [lat, lng],
+                source: inc.verificationStatus === 'Officially Verified' ? 'Officially Verified' : 'Community Report',
+                description: inc.description || 'Submitted citizen field report.',
+                time: inc.createdAt ? new Date(inc.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recent',
+              };
+            })
+            .filter(Boolean);
+          setIncidents(mappedIncidents);
+        }
+
+        if (sRes.status === 'fulfilled' && Array.isArray(sRes.value)) {
+          const mappedShelters = sRes.value
+            .map((s, i) => {
+              const rawLat = s.location?.coordinates?.[1] ?? s.latitude;
+              const rawLng = s.location?.coordinates?.[0] ?? s.longitude;
+              const lat = Number(rawLat);
+              const lng = Number(rawLng);
+              if (rawLat == null || rawLng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+              const cap = Number(s.capacity);
+              const occ = Number(s.currentOccupancy ?? s.occupancy) || 0;
+              return {
+                id: s._id || `s-${i}`,
+                type: 'shelter',
+                title: s.name || 'Shelter Facility',
+                status: s.status || 'Reported Open',
+                capacity: Number.isFinite(cap) && cap > 0 ? `${occ} / ${cap} beds` : 'Capacity unreported',
+                location: s.address || 'Public Relief Facility',
+                coords: [lat, lng],
+                source: s.source || 'Shelter Directory',
+                description: s.services?.join(', ') || (Array.isArray(s.facilities) ? s.facilities.join(', ') : 'Emergency relief shelter facility.'),
+                phone: s.contactPhone || s.phone || '112',
+              };
+            })
+            .filter(Boolean);
+          setShelters(mappedShelters);
+        }
+      } catch (err) {
+        console.error('ModernMap data error:', err);
+      }
+    };
     loadData();
   }, []);
 
-  const visibleEntities = [
-    ...(filter === 'ALL' || filter === 'HAZARDS' ? hazards : []),
-    ...(filter === 'ALL' || filter === 'INCIDENTS' ? incidents : []),
-    ...(filter === 'ALL' || filter === 'SHELTERS' ? shelters : []),
-  ];
+  // Filter items
+  const showHazards = filter === 'ALL' || filter === 'HAZARDS';
+  const showIncidents = filter === 'ALL' || filter === 'INCIDENTS';
+  const showShelters = filter === 'ALL' || filter === 'SHELTERS';
 
   return (
-    <div className="dc-page-shell" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div className="dc-section-header-card">
-        <div>
-          <h1 className="dc-section-title">{t('map.title', 'Interactive Hazard & Shelter Map')}</h1>
-          <p className="dc-section-subtitle-text">
-            Showing live OpenStreetMap layers with {hazards.length} hazard zones, {incidents.length} incidents, and {shelters.length} shelters from backend.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={openCitySelector} className="btn btn-outline btn-sm">
-            <MapPin size={14} />
-            <span>{locationName || 'Change Location'}</span>
-          </button>
-          <button type="button" onClick={loadData} className="btn btn-primary btn-sm">
-            <RefreshCw size={14} />
-            <span>{loading ? 'Loading...' : 'Refresh Layers'}</span>
-          </button>
-        </div>
+    <div className="dc-map-screen-wrapper">
+      {/* FLOATING TOP FILTER PILLS */}
+      <div className="dc-map-filter-bar">
+        <button
+          className={`dc-map-pill ${filter === 'ALL' ? 'active' : ''}`}
+          onClick={() => setFilter('ALL')}
+        >
+          {t('map.allLayers', 'All Layers')}
+        </button>
+        <button
+          className={`dc-map-pill red ${filter === 'HAZARDS' ? 'active' : ''}`}
+          onClick={() => setFilter('HAZARDS')}
+        >
+          <span className="dc-pill-dot red" />
+          <span>{t('map.layerDisasters', 'Hazards')} ({hazards.length})</span>
+        </button>
+        <button
+          className={`dc-map-pill clay ${filter === 'INCIDENTS' ? 'active' : ''}`}
+          onClick={() => setFilter('INCIDENTS')}
+        >
+          <span className="dc-pill-dot clay" />
+          <span>{t('incidents.title', 'Incidents')} ({incidents.length})</span>
+        </button>
+        <button
+          className={`dc-map-pill green ${filter === 'SHELTERS' ? 'active' : ''}`}
+          onClick={() => setFilter('SHELTERS')}
+        >
+          <span className="dc-pill-dot green" />
+          <span>{t('map.layerShelters', 'Shelters')} ({shelters.length})</span>
+        </button>
       </div>
 
-      {/* Filter Pills */}
-      <div className="dc-tabs-bar">
-        {[
-          { id: 'ALL', label: `All Markers (${hazards.length + incidents.length + shelters.length})` },
-          { id: 'SHELTERS', label: `Shelters (${shelters.length})` },
-          { id: 'INCIDENTS', label: `Incidents (${incidents.length})` },
-          { id: 'HAZARDS', label: `Hazard Zones (${hazards.length})` },
-        ].map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className={`dc-tab-pill ${filter === f.id ? 'active' : ''}`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Map Viewport (Responsive height so mobile screens still allow scrolling & quick exit) */}
-      <div className="dc-panel-card" style={{ position: 'relative', height: 'clamp(320px, 58vh, 520px)', overflow: 'hidden' }}>
-        <MapContainer center={center} zoom={12} style={{ width: '100%', height: '100%' }}>
+      {/* FULL BLEED LEAFLET MAP CANVAS */}
+      <div className="dc-map-canvas-container">
+        <MapContainer
+          center={center}
+          zoom={12}
+          zoomControl={true}
+          style={{ width: '100%', height: '100%' }}
+        >
           <ChangeView center={center} zoom={12} />
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>"
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
-          <Marker position={[coords.lat, coords.lon]} icon={icons.user}>
+          {/* User Location Pin */}
+          <Marker position={center} icon={icons.user}>
             <Popup>
-              <strong>Your Active Location</strong>
-              <div style={{ fontSize: '0.8rem', color: '#475569' }}>{locationName}</div>
+              <strong>{t('map.userLocation', 'Your Approximate Location')}</strong>
             </Popup>
           </Marker>
 
-          {visibleEntities.map((item) => (
-            <Marker
-              key={item.id}
-              position={item.coords}
-              icon={icons[item.type] || icons.incident}
-              eventHandlers={{
-                click: () => setSelectedEntity(item),
-              }}
-            >
-              <Popup>
-                <strong>{item.title}</strong>
-                <div style={{ fontSize: '0.8rem', color: '#475569' }}>{item.location}</div>
-                {item.capacity && (
-                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0F766E', marginTop: '4px' }}>
-                    {item.capacity}
-                  </div>
-                )}
-              </Popup>
-            </Marker>
-          ))}
-        </MapContainer>
+          {/* Hazards */}
+          {showHazards &&
+            hazards.map((h) => (
+              <Marker
+                key={h.id}
+                position={h.coords}
+                icon={icons.hazard}
+                eventHandlers={{
+                  click: () => setSelectedEntity(h),
+                }}
+              />
+            ))}
 
+          {/* Incidents */}
+          {showIncidents &&
+            incidents.map((inc) => (
+              <Marker
+                key={inc.id}
+                position={inc.coords}
+                icon={icons.incident}
+                eventHandlers={{
+                  click: () => setSelectedEntity(inc),
+                }}
+              />
+            ))}
+
+          {/* Shelters */}
+          {showShelters &&
+            shelters.map((s) => (
+              <Marker
+                key={s.id}
+                position={s.coords}
+                icon={icons.shelter}
+                eventHandlers={{
+                  click: () => setSelectedEntity(s),
+                }}
+              />
+            ))}
+        </MapContainer>
+      </div>
+
+      {/* SLIDING DETAIL SHEET */}
+      <AnimatePresence>
         {selectedEntity && (
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '16px',
-              left: '16px',
-              right: '16px',
-              maxWidth: '420px',
-              background: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              borderRadius: '12px',
-              padding: '16px',
-              boxShadow: 'var(--shadow-lg)',
-              zIndex: 900,
-            }}
+          <motion.div
+            className="dc-map-detail-sheet"
+            initial={{ y: 150, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 150, opacity: 0 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
-              <span className={`badge ${selectedEntity.type === 'shelter' ? 'badge-success' : selectedEntity.type === 'hazard' ? 'badge-critical' : 'badge-warning'}`}>
-                {selectedEntity.type.toUpperCase()}
-              </span>
-              <button type="button" onClick={() => setSelectedEntity(null)} className="btn btn-ghost btn-sm" aria-label="Close details" style={{ padding: '4px' }}>
-                <X size={16} />
+            <div className="dc-detail-header">
+              <div className="dc-detail-type-tag">
+                <span
+                  className={`dc-type-dot ${
+                    selectedEntity.type === 'hazard'
+                      ? 'red'
+                      : selectedEntity.type === 'incident'
+                      ? 'clay'
+                      : 'green'
+                  }`}
+                />
+                <span className="dc-type-text">
+                  {selectedEntity.type.toUpperCase()} · {selectedEntity.category || selectedEntity.status}
+                </span>
+              </div>
+              <button
+                className="dc-detail-close-btn"
+                onClick={() => setSelectedEntity(null)}
+                aria-label="Close details"
+              >
+                <X size={18} />
               </button>
             </div>
-            <h3 style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 700, color: '#0F172A' }}>{selectedEntity.title}</h3>
-            <p style={{ margin: '0 0 6px', fontSize: '0.82rem', color: '#475569' }}>{selectedEntity.description}</p>
-            <div style={{ fontSize: '0.75rem', color: '#64748B', marginBottom: '10px' }}>
-              Source: {selectedEntity.source || 'Backend Data'}
-              {formatUpdated(selectedEntity.updatedAt) ? ` · Updated ${formatUpdated(selectedEntity.updatedAt)}` : ''}
+
+            <h3 className="dc-detail-title">{selectedEntity.title}</h3>
+
+            <div className="dc-detail-meta-row">
+              <span className="dc-meta-item">
+                <MapPin size={14} />
+                <span>{selectedEntity.location}</span>
+              </span>
+              {selectedEntity.time && (
+                <span className="dc-meta-item">
+                  <Clock size={14} />
+                  <span>{selectedEntity.time}</span>
+                </span>
+              )}
+              {selectedEntity.capacity && (
+                <span className="dc-meta-item">
+                  <Home size={14} />
+                  <span>{t('shelters.capacity', 'Capacity')}: {selectedEntity.capacity}</span>
+                </span>
+              )}
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+
+            <p className="dc-detail-desc">{selectedEntity.description}</p>
+
+            <div className="dc-detail-action-row">
               <a
                 href={`https://www.google.com/maps/dir/?api=1&destination=${selectedEntity.coords[0]},${selectedEntity.coords[1]}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary btn-sm"
+                className="dc-btn-primary"
               >
-                <Navigation size={13} />
-                <span>Directions</span>
+                <Navigation size={15} />
+                <span>{t('common.directions', 'Get Directions')}</span>
               </a>
               {selectedEntity.phone && (
-                <a href={`tel:${selectedEntity.phone}`} className="btn btn-outline btn-sm">
-                  <Home size={13} />
-                  <span>{selectedEntity.phone}</span>
+                <a
+                  href={`tel:${selectedEntity.phone}`}
+                  className="dc-btn-secondary"
+                >
+                  <span>{t('common.call', 'Call')} {selectedEntity.phone}</span>
                 </a>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
     </div>
   );
 }

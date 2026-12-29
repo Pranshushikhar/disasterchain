@@ -31,6 +31,7 @@ import {
   OFFLINE_GUIDES_VERSION,
   offlineEmergencyStorage
 } from '../services/offlineEmergencyService';
+import offlineSyncService from '../services/offlineSyncService';
 import { useTranslation } from '../i18n/i18n';
 
 export default function ModernOfflineEmergencyPage() {
@@ -85,6 +86,13 @@ export default function ModernOfflineEmergencyPage() {
   const [newContactRelation, setNewContactRelation] = useState('');
   const [isAddingContact, setIsAddingContact] = useState(false);
   const [actionNotice, setActionNotice] = useState('');
+  const [syncState, setSyncState] = useState(() => offlineSyncService.getState());
+  const [queueNotice, setQueueNotice] = useState('');
+
+  useEffect(() => {
+    const unsub = offlineSyncService.subscribe((next) => setSyncState(next));
+    return () => unsub();
+  }, []);
 
   // Track online/offline status in real-time
   useEffect(() => {
@@ -285,6 +293,91 @@ export default function ModernOfflineEmergencyPage() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* 2B. LOCAL OFFLINE SOS / INCIDENT REQUEST QUEUE */}
+      <section className="dc-offline-queue-section" aria-label="Offline Request Queue">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
+          <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--dc-forest, #263F35)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Radio size={17} />
+            <span>Offline Request Queue ({syncState.queue.length})</span>
+          </h2>
+          {queueNotice && (
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--dc-forest, #263F35)' }}>
+              {queueNotice}
+            </span>
+          )}
+        </div>
+
+        {syncState.queue.length === 0 ? (
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--dc-text-secondary, #65706B)' }}>
+            No pending requests saved locally. SOS distress signals or incident reports created while offline appear here for explicit submission review when reconnected.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {syncState.queue.map((item) => (
+              <div key={item.queueId} className="dc-offline-queue-item">
+                <div style={{ flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--dc-text, #1E2725)' }}>
+                      {item.type === 'sos' ? 'SOS Draft' : 'Incident Report'} · {item.queueId}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                        textTransform: 'uppercase',
+                        background: item.status === 'FAILED' ? 'rgba(201, 75, 75, 0.14)' : 'rgba(79, 128, 96, 0.14)',
+                        color: item.status === 'FAILED' ? 'var(--dc-emergency, #C94B4B)' : 'var(--dc-forest, #263F35)',
+                      }}
+                    >
+                      {item.status === 'FAILED'
+                        ? 'Failed — Needs Attention'
+                        : item.status === 'SYNCING'
+                        ? 'Submitted to Backend'
+                        : 'Saved Locally'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--dc-text-secondary, #65706B)' }}>
+                    {item.payload?.emergencyType || item.payload?.title || 'Emergency payload'} · {item.payload?.location || 'Location pending'}
+                  </div>
+                  {item.lastError && (
+                    <div style={{ fontSize: '0.76rem', color: 'var(--dc-emergency, #C94B4B)', marginTop: '0.2rem' }}>
+                      {item.lastError}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    disabled={syncState.isSyncing}
+                    onClick={async () => {
+                      const res = await offlineSyncService.syncSingleItem(item.queueId);
+                      setQueueNotice(
+                        res.success
+                          ? `Confirmed by backend (${res.data?.requestId || res.data?.incidentId || item.queueId}).`
+                          : `Sync failed: ${res.message}`
+                      );
+                    }}
+                    className="btn btn-primary btn-sm"
+                  >
+                    {item.type === 'sos' ? 'Confirm & Send SOS' : 'Retry Upload'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => offlineSyncService.removeQueueItem(item.queueId)}
+                    className="btn btn-outline btn-sm"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 3. NAVIGATION TABS */}

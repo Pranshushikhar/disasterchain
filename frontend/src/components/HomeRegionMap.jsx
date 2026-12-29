@@ -12,17 +12,38 @@ function MapRecenter({ center }) {
   return null;
 }
 
-const createPinIcon = (color, size = 20) =>
+const createUserPinIcon = () =>
   L.divIcon({
-    className: 'dc-clean-leaflet-pin',
-    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #FFFFFF;box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+    className: 'dc-map-pin-user-wrap',
+    html: `<div class="dc-map-user-pin" title="Your Active Location">
+      <div class="dc-user-pulse"></div>
+      <div class="dc-user-dot"></div>
+    </div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 
-const userPinIcon = createPinIcon('#0F2942', 18);
-const shelterPinIcon = createPinIcon('#0F766E', 18);
-const incidentPinIcon = createPinIcon('#DC2626', 16);
+const createShelterPinIcon = () =>
+  L.divIcon({
+    className: 'dc-map-pin-shelter-wrap',
+    html: `<div class="dc-map-shelter-pin" title="Verified Relief Shelter">
+      <span style="font-size:12px; line-height:1;">🏠</span>
+    </div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+
+const createIncidentPinIcon = () =>
+  L.divIcon({
+    className: 'dc-clean-leaflet-pin',
+    html: `<div style="width:16px;height:16px;border-radius:50%;background:#C94B4B;border:2.5px solid #FFFDF8;box-shadow:0 2px 6px rgba(30,39,37,0.35);"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+
+const userPinIcon = createUserPinIcon();
+const shelterPinIcon = createShelterPinIcon();
+const incidentPinIcon = createIncidentPinIcon();
 
 const HomeRegionMap = React.memo(function HomeRegionMap({
   coords,
@@ -41,7 +62,7 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
           justifyContent: 'center',
           color: '#64748B',
           fontSize: '0.86rem',
-          background: '#F8FAFC',
+          background: 'var(--dc-surface, #F8F5EE)',
         }}
       >
         Location coordinates not yet selected.
@@ -50,11 +71,13 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
   }
 
   return (
-    <div className="dc-map-preview-leaflet-box" style={{ height: '270px' }}>
+    <div className="dc-map-preview-leaflet-box">
       <MapContainer
         center={[coords.lat, coords.lon]}
-        zoom={12}
+        zoom={13}
         scrollWheelZoom={false}
+        dragging={true}
+        touchZoom={true}
         className="dc-clean-map-canvas"
       >
         <TileLayer
@@ -66,8 +89,10 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
 
         <Marker position={[coords.lat, coords.lon]} icon={userPinIcon}>
           <Popup>
-            <strong>Selected Location</strong>
-            <div style={{ fontSize: '0.8rem', color: '#475569' }}>{locationName}</div>
+            <div className="dc-map-popup-clean">
+              <strong>Selected Location</strong>
+              <p>{locationName}</p>
+            </div>
           </Popup>
         </Marker>
 
@@ -81,12 +106,14 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
           return (
             <Marker key={s._id || `s-${idx}`} position={[sLat, sLon]} icon={shelterPinIcon}>
               <Popup>
-                <strong>{s.name}</strong>
-                <div style={{ fontSize: '0.78rem', color: '#475569' }}>{s.address}</div>
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0F766E', marginTop: '4px' }}>
-                  {hasCap
-                    ? `Available: ${Math.max(0, cap - occ)} / ${cap} beds`
-                    : 'Capacity unreported by operator'}
+                <div className="dc-map-popup-clean">
+                  <strong>{s.name}</strong>
+                  <p>{s.address || 'Emergency Shelter'}</p>
+                  <span className="dc-shelter-popup-badge" style={{ color: '#263F35' }}>
+                    {hasCap
+                      ? `${Math.max(0, cap - occ)} beds available`
+                      : 'Capacity unreported'}
+                  </span>
                 </div>
               </Popup>
             </Marker>
@@ -106,9 +133,11 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
           return (
             <Marker key={inc._id || `inc-${idx}`} position={[iLat, iLon]} icon={incidentPinIcon}>
               <Popup>
-                <strong>{inc.title}</strong>
-                <div style={{ fontSize: '0.76rem', color: isVerified ? '#0F766E' : '#B45309', fontWeight: 600 }}>
-                  {isVerified ? 'Verified' : 'Community Report (Unverified)'} · {inc.severity || 'Reported'}
+                <div className="dc-map-popup-clean">
+                  <strong>{inc.title}</strong>
+                  <p style={{ color: isVerified ? '#263F35' : '#C38A35', fontWeight: 600 }}>
+                    {isVerified ? 'Verified' : 'Community Report (Unverified)'} · {inc.severity || 'Reported'}
+                  </p>
                 </div>
               </Popup>
             </Marker>
