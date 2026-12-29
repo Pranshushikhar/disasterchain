@@ -8,8 +8,8 @@
  * 4. Cache application shell & static bundles for offline interface resilience.
  */
 
-const SHELL_CACHE_VERSION = 'disasterchain-shell-v3.1.0-academy-offline';
-const API_CACHE_VERSION = 'disasterchain-api-v3.1.0-academy-offline';
+const SHELL_CACHE_VERSION = 'disasterchain-shell-v4.0.0-redesign';
+const API_CACHE_VERSION = 'disasterchain-api-v4.0.0-redesign';
 
 // Core Application Shell assets to precache
 const PRECACHE_ASSETS = [
@@ -80,9 +80,19 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // CRITICAL EMERGENCY SAFETY: NEVER intercept or cache POST/PUT/DELETE requests.
-  // Specifically POST /api/sos MUST pass directly to network without service worker retention.
+  // CRITICAL EMERGENCY & AUTH SAFETY:
+  // Never intercept or cache POST/PUT/DELETE, authenticated requests, or /api/auth endpoints.
+  // Specifically POST /api/sos MUST pass directly to network without service worker retention,
+  // and GET /api/auth/me must NEVER be served stale across user/admin switches.
   if (request.method !== 'GET') {
+    return;
+  }
+
+  if (
+    request.headers.has('Authorization') ||
+    url.pathname.startsWith('/api/auth') ||
+    url.pathname.startsWith('/api/recovery')
+  ) {
     return;
   }
 
@@ -186,8 +196,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Unrecognized API routes must stay Network-Only (never fall through to static Stale-While-Revalidate)
+  if (url.pathname.startsWith('/api/')) {
+    return;
+  }
+
   // Static Assets (Fonts, Images, Icons, Leaflet tiles)
-  // Stale-While-Revalidate with network refresh
+  // Stale-While-Revalidate with network refresh (only for static files / tiles, never dynamic API JSON)
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       const fetchPromise = fetch(request)
