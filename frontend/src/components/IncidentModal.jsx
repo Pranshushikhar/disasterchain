@@ -236,7 +236,7 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
                 style={{
                   background: 'rgba(255, 51, 75, 0.15)',
                   border: '1px solid rgba(255, 51, 75, 0.4)',
-                  color: '#ff6b7e',
+                  color: '#DC2626',
                   padding: '0.75rem 1rem',
                   borderRadius: 'var(--radius-md)',
                   fontSize: '0.85rem',

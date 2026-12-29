@@ -13,28 +13,24 @@ import { initNativeApp, registerBackButtonHandler } from './services/nativeServi
 import CinematicIntro from './components/CinematicIntro';
 import OnboardingTour from './components/OnboardingTour';
 import LivingEnvironment from './components/LivingEnvironment';
-import ModernNav from './components/ModernNav';
+import ModernNav, { WorkspaceTopHeader } from './components/ModernNav';
 import ModernHomePage from './pages/ModernHomePage';
+import EmergencyHelpPage from './pages/EmergencyHelpPage';
 import ModernWeatherPage from './pages/ModernWeatherPage';
 import ModernMapPage from './pages/ModernMapPage';
-import ModernIncidentsPage from './pages/ModernIncidentsPage';
 import ModernSafetyPage from './pages/ModernSafetyPage';
 import ModernAcademyPage from './pages/ModernAcademyPage';
 import AcademyCoursePage from './pages/AcademyCoursePage';
 import AcademySimulationsPage from './pages/AcademySimulationsPage';
-import ModernOfflineEmergencyPage from './pages/ModernOfflineEmergencyPage';
 import OfflineDetectionBanner from './components/OfflineDetectionBanner';
-import ModernWeatherGPT from './components/ModernWeatherGPT';
 import ModernSosModal from './components/ModernSosModal';
 import GlobalVoiceAssistant from './components/GlobalVoiceAssistant';
 import { VoiceAssistantProvider } from './context/VoiceAssistantContext';
 import CitySelectorModal from './components/CitySelectorModal';
 import Footer from './components/Footer';
 
-// Existing Secondary Pages & Modals (Preserved functionality)
+// Consolidated & Preserved Secondary Pages
 import SheltersPage from './pages/SheltersPage';
-import DisasterGuidesPage from './pages/DisasterGuidesPage';
-import DonationsPage from './pages/DonationsPage';
 import TransparencyLedgerPage from './pages/TransparencyLedgerPage';
 import ProfilePage from './pages/ProfilePage';
 import LoginPage from './pages/LoginPage';
@@ -62,41 +58,9 @@ const AppLayout = () => {
     location.pathname === '/reset-password' ||
     location.pathname === '/verify-email';
 
-  // Cinematic Intro State: Plays on every fresh page load/reload, but does not repeat on SPA navigation
-  const [showIntro, setShowIntro] = useState(() => {
-    try {
-      const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
-      const search = window.location.search || '';
-
-      // Direct bypass via skip_intro=1 query parameter
-      if (search.includes('skip_intro=1')) {
-        return false;
-      }
-
-      // Authentication action links bypass the intro so transactional email links remain frictionless
-      if (
-        pathname.startsWith('/verify-email') ||
-        pathname.startsWith('/reset-password') ||
-        search.includes('token=')
-      ) {
-        return false;
-      }
-
-      // Play intro on every full browser page load / reload
-      return true;
-    } catch (e) {
-      return false;
-    }
-  });
+  // Non-blocking intro: never delay immediate access to dashboard or emergency SOS tools
+  const [showIntro, setShowIntro] = useState(false);
   const [isReplay, setIsReplay] = useState(false);
-
-  // Clean up legacy intro persistence keys so reload always plays intro
-  useEffect(() => {
-    try {
-      sessionStorage.removeItem('disasterchain_intro_seen');
-      localStorage.removeItem('disasterchain_intro_seen');
-    } catch (e) {}
-  }, []);
 
   // Global Modals State
   const [isSosOpen, setIsSosOpen] = useState(false);
@@ -133,27 +97,7 @@ const AppLayout = () => {
 
   const handleEnterIntro = () => {
     setShowIntro(false);
-    // Smooth first-visit onboarding tour trigger after intro completes
-    try {
-      const tourDone = localStorage.getItem('disasterchain_tour_completed');
-      if (tourDone !== 'true' && !isPublicStandalone) {
-        setTimeout(() => setShowTour(true), 550);
-      }
-    } catch (e) {}
   };
-
-  // If intro was bypassed (e.g. skip_intro=1 query param), offer tour if first visit
-  useEffect(() => {
-    if (!showIntro && !isPublicStandalone) {
-      try {
-        const tourDone = localStorage.getItem('disasterchain_tour_completed');
-        if (tourDone !== 'true') {
-          const timer = setTimeout(() => setShowTour(true), 750);
-          return () => clearTimeout(timer);
-        }
-      } catch (e) {}
-    }
-  }, [showIntro, isPublicStandalone]);
 
   const handleStartTour = () => {
     setShowTour(true);
@@ -197,11 +141,12 @@ const AppLayout = () => {
         onStartTour={handleStartTour}
       />
 
-      {/* 3. MAIN APPLICATION VIEWPORT WITH SMOOTH PAGE TRANSITIONS */}
+      {/* 3. MAIN APPLICATION VIEWPORT WITH TOP HEADER & CLEAN ROUTING */}
       <main className="dc-main-viewport">
+        {!isPublicStandalone && <WorkspaceTopHeader />}
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
-            {/* Primary Command Hub */}
+            {/* 1. Home Overview */}
             <Route
               path="/"
               element={
@@ -223,53 +168,108 @@ const AppLayout = () => {
               }
             />
 
-            {/* Weather */}
-            <Route path="/weather" element={<ModernWeatherPage />} />
-            <Route path="/weather-gpt" element={<WeatherGPTRedirect />} />
-            <Route path="/weathergpt" element={<WeatherGPTRedirect />} />
-
-            {/* Map */}
-            <Route path="/map" element={<ModernMapPage />} />
-            <Route path="/affected-areas" element={<ModernMapPage />} />
-
-            {/* Incidents */}
+            {/* 2. Emergency Help (SOS, Incidents, Emergency Contacts & Alerts, My Reports) */}
+            <Route
+              path="/emergency"
+              element={
+                <EmergencyHelpPage
+                  initialTab="sos"
+                  onOpenSos={() => setIsSosOpen(true)}
+                  onOpenIncident={() => setIsIncidentOpen(true)}
+                  refreshKey={refreshCount}
+                />
+              }
+            />
+            <Route
+              path="/sos"
+              element={
+                <EmergencyHelpPage
+                  initialTab="sos"
+                  onOpenSos={() => setIsSosOpen(true)}
+                  onOpenIncident={() => setIsIncidentOpen(true)}
+                  refreshKey={refreshCount}
+                />
+              }
+            />
             <Route
               path="/incidents"
               element={
-                <ModernIncidentsPage
+                <EmergencyHelpPage
+                  initialTab="incidents"
+                  onOpenSos={() => setIsSosOpen(true)}
                   onOpenIncident={() => setIsIncidentOpen(true)}
+                  refreshKey={refreshCount}
+                />
+              }
+            />
+            <Route
+              path="/alerts"
+              element={
+                <EmergencyHelpPage
+                  initialTab="directory"
+                  onOpenSos={() => setIsSosOpen(true)}
+                  onOpenIncident={() => setIsIncidentOpen(true)}
+                  refreshKey={refreshCount}
+                />
+              }
+            />
+            <Route
+              path="/my-reports"
+              element={
+                <EmergencyHelpPage
+                  initialTab="my-reports"
+                  onOpenSos={() => setIsSosOpen(true)}
+                  onOpenIncident={() => setIsIncidentOpen(true)}
+                  refreshKey={refreshCount}
                 />
               }
             />
 
-            {/* Safety & SOS */}
+            {/* 3. Shelters & Essential Services */}
+            <Route path="/shelters" element={<SheltersPage initialTab="shelters" />} />
+            <Route path="/resources" element={<SheltersPage initialTab="resources" />} />
+
+            {/* 4. Safety Guides, Checklists, Offline Kit & Academy */}
             <Route
               path="/safety"
-              element={<ModernSafetyPage onOpenSos={() => setIsSosOpen(true)} />}
+              element={<ModernSafetyPage initialTab="guides" onOpenSos={() => setIsSosOpen(true)} />}
             />
             <Route
-              path="/sos"
-              element={<ModernSafetyPage onOpenSos={() => setIsSosOpen(true)} />}
+              path="/guides"
+              element={<ModernSafetyPage initialTab="guides" onOpenSos={() => setIsSosOpen(true)} />}
             />
-
-            {/* Disaster Academy & Interactive Simulations */}
+            <Route
+              path="/preparedness"
+              element={<ModernSafetyPage initialTab="guides" onOpenSos={() => setIsSosOpen(true)} />}
+            />
+            <Route
+              path="/offline"
+              element={<ModernSafetyPage initialTab="offline" onOpenSos={() => setIsSosOpen(true)} />}
+            />
+            <Route
+              path="/offline-mode"
+              element={<ModernSafetyPage initialTab="offline" onOpenSos={() => setIsSosOpen(true)} />}
+            />
             <Route path="/academy" element={<ModernAcademyPage />} />
             <Route path="/academy/course/:courseId" element={<AcademyCoursePage />} />
             <Route path="/academy/simulations" element={<AcademySimulationsPage />} />
 
-            {/* Offline Emergency Mode */}
-            <Route path="/offline" element={<ModernOfflineEmergencyPage />} />
-            <Route path="/offline-mode" element={<ModernOfflineEmergencyPage />} />
+            {/* 5. Relief Transparency, Donations & Prototype Hash Verifier */}
+            <Route path="/transparency" element={<TransparencyLedgerPage initialTab="relief" />} />
+            <Route path="/donations" element={<TransparencyLedgerPage initialTab="donations" />} />
+            <Route path="/resource-tracking" element={<TransparencyLedgerPage initialTab="distributions" />} />
+            <Route path="/explorer" element={<TransparencyLedgerPage initialTab="relief" />} />
+            <Route path="/blockchain" element={<TransparencyLedgerPage initialTab="verifier" />} />
+            <Route path="/ledger" element={<TransparencyLedgerPage initialTab="relief" />} />
 
-            {/* Secondary Operations & Resources */}
-            <Route path="/shelters" element={<SheltersPage />} />
-            <Route path="/guides" element={<DisasterGuidesPage />} />
-            <Route path="/preparedness" element={<DisasterGuidesPage />} />
-            <Route path="/donations" element={<DonationsPage />} />
-            <Route path="/transparency" element={<TransparencyLedgerPage />} />
-            <Route path="/explorer" element={<TransparencyLedgerPage />} />
-            <Route path="/blockchain" element={<TransparencyLedgerPage />} />
-            <Route path="/ledger" element={<TransparencyLedgerPage />} />
+            {/* Situational Tools (Weather, WeatherGPT, Regional Map) */}
+            <Route path="/weather" element={<ModernWeatherPage />} />
+            <Route path="/weather-gpt" element={<WeatherGPTRedirect />} />
+            <Route path="/weathergpt" element={<WeatherGPTRedirect />} />
+            <Route path="/map" element={<ModernMapPage />} />
+            <Route path="/affected-areas" element={<ModernMapPage />} />
+
+            {/* Account & Role-Protected Admin Console */}
             <Route
               path="/profile"
               element={
@@ -293,6 +293,18 @@ const AppLayout = () => {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+            {/* Catch-all fallback renders Home rather than blank route */}
+            <Route
+              path="*"
+              element={
+                <ModernHomePage
+                  onOpenSos={() => setIsSosOpen(true)}
+                  onOpenIncident={() => setIsIncidentOpen(true)}
+                  refreshKey={refreshCount}
+                />
+              }
+            />
           </Routes>
         </AnimatePresence>
 

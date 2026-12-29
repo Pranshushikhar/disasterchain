@@ -302,7 +302,7 @@ const ProfilePage = () => {
               ) : sosList.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)' }}>
                   <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>🛡️</div>
-                  <div style={{ fontWeight: 700, color: '#ffffff' }}>{t('sos.noActive', 'No Active SOS Signals Registered')}</div>
+                  <div style={{ fontWeight: 700, color: '#0F172A' }}>{t('sos.noActive', 'No Active SOS Signals Registered')}</div>
                   <div style={{ fontSize: '0.8rem' }}>{t('sos.noActiveDesc', 'You have not broadcasted any emergency distress calls.')}</div>
                 </div>
               ) : (
@@ -556,7 +556,7 @@ const ProfilePage = () => {
                   <div style={{ padding: '0.85rem 1rem', background: 'rgba(132, 204, 22, 0.1)', border: '1px solid var(--border-mint)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <Icon name="check" size={18} color="var(--mint, #84CC16)" />
                     <div>
-                      <div style={{ color: '#ffffff', fontSize: '0.84rem', fontWeight: 700 }}>Application Active in Standalone Mode</div>
+                      <div style={{ color: '#0F172A', fontSize: '0.84rem', fontWeight: 700 }}>Application Active in Standalone Mode</div>
                       <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>Running without browser chrome. Offline survival directory available.</div>
                     </div>
                   </div>
@@ -581,7 +581,7 @@ const ProfilePage = () => {
                   <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 107, 44, 0.08)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <Icon name="info" size={18} color="var(--primary)" />
                     <div>
-                      <div style={{ color: '#ffffff', fontSize: '0.84rem', fontWeight: 700 }}>Running in Web Browser</div>
+                      <div style={{ color: '#0F172A', fontSize: '0.84rem', fontWeight: 700 }}>Running in Web Browser</div>
                       <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>You can also install DisasterChain from your browser's menu (Add to Home Screen).</div>
                     </div>
                   </div>

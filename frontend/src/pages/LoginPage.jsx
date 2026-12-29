@@ -309,7 +309,7 @@ const LoginPage = () => {
             gap: '8px',
           }}
         >
-          <span>{t('auth.demoAccess', 'Demo Evaluation:')}</span>
+          <span>{t('auth.demoAccess', 'Demo Accounts (Evaluation Only):')}</span>
           <div style={{ display: 'flex', gap: '6px' }}>
             <button
               type="button"

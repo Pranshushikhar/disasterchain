@@ -47,7 +47,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
                 ID: <strong style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>{targetShelter._id?.substring(0, 8) || 'SH-104'}</strong>
               </span>
             </div>
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.25 }}>
               {targetShelter.name}
             </h2>
           </div>
@@ -65,7 +65,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
         {/* Location & GPS Badge */}
         <div
           style={{
-            background: 'rgba(15, 24, 44, 0.85)',
+            background: '#F8FAFC',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '0.9rem 1.15rem',
@@ -80,7 +80,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', flex: 1, minWidth: '220px' }}>
             <Icon name="map-pin" size={17} color="#818cf8" style={{ marginTop: '2px', flexShrink: 0 }} />
             <div>
-              <div style={{ fontSize: '0.88rem', color: '#ffffff', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.88rem', color: '#0F172A', fontWeight: 600 }}>
                 {targetShelter.address}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '0.15rem' }}>
@@ -116,7 +116,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
         {/* Occupancy Progress & Bed Gauge */}
         <div
           style={{
-            background: 'rgba(15, 24, 44, 0.85)',
+            background: '#F8FAFC',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '1.15rem',
@@ -132,7 +132,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
             </span>
           </div>
 
-          <div style={{ width: '100%', height: '8px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '4px', overflow: 'hidden', marginBottom: '0.85rem' }}>
+          <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden', marginBottom: '0.85rem' }}>
             <div
               style={{
                 width: `${percent}%`,
@@ -146,15 +146,15 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', textAlign: 'center' }}>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
+            <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.capacity', 'TOTAL BEDS')}</div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff' }}>{capacity}</div>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0F172A' }}>{capacity}</div>
             </div>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
+            <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.occupancy', 'OCCUPIED')}</div>
               <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{occupancy}</div>
             </div>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
+            <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.availableBeds', 'VACANT / OPEN')}</div>
               <div style={{ fontSize: '1.1rem', fontWeight: 700, color: isFull ? 'var(--crimson)' : 'var(--mint)' }}>{availableBeds}</div>
             </div>
@@ -177,13 +177,13 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
                     borderRadius: 'var(--radius-sm)',
                     padding: '0.55rem 0.75rem',
                     fontSize: '0.82rem',
-                    color: '#c7d2fe',
+                    color: '#1E293B',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.45rem',
                   }}
                 >
-                  <span style={{ color: '#34d399', fontWeight: 800 }}>✓</span>
+                  <span style={{ color: '#0F766E', fontWeight: 800 }}>✓</span>
                   <span>{facility}</span>
                 </div>
               ))
@@ -208,7 +208,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
             lineHeight: 1.5,
           }}
         >
-          <strong style={{ color: '#38bdf8' }}>ℹ️ {t('guides.immediateActions', 'Check-In & Safety Instructions:')}</strong>
+          <strong style={{ color: '#0284C7' }}>ℹ️ {t('guides.immediateActions', 'Check-In & Safety Instructions:')}</strong>
           <ul style={{ paddingLeft: '1.15rem', marginTop: '0.35rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
             <li>{t('shelters.instruction1', 'Present Student ID or Government Identification at front desk security.')}</li>
             <li>{t('shelters.instruction2', 'Medical triage station available at Entrance Hall B.')}</li>
@@ -232,7 +232,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               {t('shelters.contactPhone', 'DIRECT SHELTER HOTLINE')}
             </div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <Icon name="phone" size={16} color="#38bdf8" />
               <span>{targetShelter.phone || '+91 11 2345 6780'}</span>
             </div>

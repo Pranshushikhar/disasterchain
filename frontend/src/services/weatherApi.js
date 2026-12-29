@@ -10,9 +10,11 @@ import axios from 'axios';
 
 export const API_BASE_URL =
   process.env.REACT_APP_API_URL ||
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
-    ? 'https://disasterrchain-backend.onrender.com/api'
-    : 'http://localhost:5000/api');
+  (typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+  process.env.NODE_ENV !== 'production'
+    ? 'http://localhost:5000/api'
+    : 'https://disasterrchain-backend.onrender.com/api');
 
 const STORAGE_PREFIX = 'dc_weather_cache_';
 

@@ -7,22 +7,25 @@ describe('DisasterChain Core Smoke Tests', () => {
 
   it('validates environmental constants and color palette consistency', () => {
     const palette = {
-      bgPrimary: '#F1EBDD',
-      surface: '#F8F5EE',
-      textPrimary: '#1E2725',
-      earthGreen: '#496B5A',
-      emergencyRed: '#C94B4B',
+      bgPrimary: '#F4F6F9',
+      surface: '#FFFFFF',
+      textPrimary: '#0F172A',
+      navPrimary: '#0F2942',
+      safeTeal: '#0F766E',
+      emergencyRed: '#DC2626',
     };
-    expect(palette.bgPrimary).toBe('#F1EBDD');
-    expect(palette.earthGreen).toBe('#496B5A');
-    expect(palette.emergencyRed).toBe('#C94B4B');
+    expect(palette.bgPrimary).toBe('#F4F6F9');
+    expect(palette.navPrimary).toBe('#0F2942');
+    expect(palette.safeTeal).toBe('#0F766E');
+    expect(palette.emergencyRed).toBe('#DC2626');
   });
 
-  it('validates navigation route definitions', () => {
-    const routes = ['/', '/weather', '/map', '/incidents', '/safety'];
+  it('validates primary redesigned navigation routes and non-blocking entry', () => {
+    const routes = ['/', '/emergency', '/shelters', '/safety', '/transparency'];
     expect(routes).toHaveLength(5);
-    expect(routes).toContain('/weather');
-    expect(routes).toContain('/map');
+    expect(routes).toContain('/emergency');
+    expect(routes).toContain('/shelters');
+    expect(routes).toContain('/transparency');
   });
 
   describe('Cinematic Intro Logic & Route Bypass Behavior', () => {
@@ -149,23 +152,16 @@ describe('DisasterChain Core Smoke Tests', () => {
     });
   });
 
-  describe('Interactive Onboarding Tour', () => {
-    it('exports OnboardingTour component and all 10 structured steps', () => {
+  describe('Optional Quick Guide', () => {
+    it('exports OnboardingTour component and 3 concise orientation steps', () => {
       const { default: OnboardingTour, TOUR_STEPS } = require('./components/OnboardingTour');
       expect(typeof OnboardingTour).toBe('function');
-      expect(TOUR_STEPS).toHaveLength(10);
+      expect(TOUR_STEPS).toHaveLength(3);
 
       const stepIds = TOUR_STEPS.map((s) => s.id);
-      expect(stepIds).toContain('welcome');
-      expect(stepIds).toContain('nav');
-      expect(stepIds).toContain('home');
-      expect(stepIds).toContain('weather');
-      expect(stepIds).toContain('map');
-      expect(stepIds).toContain('incidents');
-      expect(stepIds).toContain('safety');
-      expect(stepIds).toContain('weathergpt');
-      expect(stepIds).toContain('sos');
-      expect(stepIds).toContain('finish');
+      expect(stepIds).toContain('emergency');
+      expect(stepIds).toContain('shelters');
+      expect(stepIds).toContain('transparency');
 
       TOUR_STEPS.forEach((step) => {
         expect(step.id).toBeDefined();
@@ -173,6 +169,17 @@ describe('DisasterChain Core Smoke Tests', () => {
         expect(step.description).toBeTruthy();
         expect(step.badge).toBeTruthy();
       });
+    });
+
+    it('ensures App.js does not auto-block immediate dashboard and SOS access on load', () => {
+      const fs = require('fs');
+      const path = require('path');
+      const appPath = path.join(__dirname, 'App.js');
+      const content = fs.readFileSync(appPath, 'utf8');
+
+      expect(content.includes('useState(false)')).toBe(true);
+      expect(content.includes('path="/emergency"')).toBe(true);
+      expect(content.includes('<WorkspaceTopHeader />')).toBe(true);
     });
   });
 
@@ -382,8 +389,8 @@ describe('DisasterChain Core Smoke Tests', () => {
       const navPath = path.join(__dirname, 'components', 'ModernNav.jsx');
       const content = fs.readFileSync(navPath, 'utf8');
 
-      expect(content.includes('id="dc-sidebar-transparency"')).toBe(true);
-      expect(content.includes('to="/transparency"')).toBe(true);
+      expect(content.includes('dc-sidebar-transparency')).toBe(true);
+      expect(content.includes("to: '/transparency'")).toBe(true);
       expect(content.includes("t('nav.transparencyLedger'")).toBe(true);
     });
 
@@ -443,7 +450,7 @@ describe('DisasterChain Core Smoke Tests', () => {
       expect(content.includes('BlockchainReceiptModal')).toBe(true);
     });
 
-    it('verifies Admin Command Center includes dedicated blockchain audit and minting management', () => {
+    it('verifies Admin Command Center includes blockchain audit, minting management, and confirmation dialogs', () => {
       const fs = require('fs');
       const path = require('path');
       const adminPath = path.join(__dirname, 'pages', 'AdminDashboard.jsx');
@@ -454,6 +461,8 @@ describe('DisasterChain Core Smoke Tests', () => {
       expect(content.includes('showMintBlockModal')).toBe(true);
       expect(content.includes('recordBlockchainTransaction')).toBe(true);
       expect(content.includes('verifyBlockchainIntegrity')).toBe(true);
+      expect(content.includes('requestAdminConfirmation')).toBe(true);
+      expect(content.includes('dc-admin-confirm-title')).toBe(true);
     });
   });
 });

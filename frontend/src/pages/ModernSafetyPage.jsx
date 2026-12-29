@@ -1,472 +1,635 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  ShieldCheck,
-  AlertTriangle,
-  PhoneCall,
-  MapPin,
-  Home,
-  Briefcase,
-  Users,
+  BookOpen,
   CheckSquare,
   Square,
-  Navigation,
-  LifeBuoy,
-  Clock,
-  ExternalLink,
+  WifiOff,
+  Wifi,
+  PhoneCall,
+  GraduationCap,
+  ShieldAlert,
+  Copy,
+  Check,
+  MessageSquare,
   Plus,
+  Trash2,
+  HeartPulse,
+  Info,
+  ArrowRight,
   Compass,
 } from 'lucide-react';
+import { fetchPreparednessGuides } from '../services/api';
 import {
-  fetchShelters,
-  fetchAlerts,
-  fetchIncidents,
-} from '../services/api';
-import { useDCLocation } from '../context/LocationContext';
+  EMERGENCY_HOTLINES,
+  OFFLINE_SAFETY_GUIDES,
+  offlineEmergencyStorage,
+} from '../services/offlineEmergencyService';
 import { useTranslation } from '../i18n/i18n';
 
-const CHECKLIST_STORAGE_KEY = 'disasterchain_safety_checklist';
-const SAVED_PLACES_STORAGE_KEY = 'disasterchain_saved_places';
-
-// Calculate distance in kilometers using Haversine formula
-function getDistanceKm(lat1, lon1, lat2, lon2) {
-  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
-  const R = 6371; // Earth radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c * 10) / 10;
-}
-
-const DEFAULT_CHECKLIST = [
-  { id: 1, text: '3 liters of potable drinking water per family member', checked: true },
-  { id: 2, text: 'Fully charged power bank & emergency radio / torch', checked: true },
-  { id: 3, text: 'Essential prescription medicines (7-day supply in dry pouch)', checked: false },
-  { id: 4, text: 'Government ID proofs stored in waterproof container', checked: true },
-  { id: 5, text: 'Pre-agreed family emergency meeting point and contacts', checked: false },
-  { id: 6, text: 'Non-perishable ready-to-eat dry rations (48-hour reserve)', checked: false },
-];
-
-const DEFAULT_PLACES = [
-  { id: 'p1', name: 'Home', address: 'Primary residence sector', iconType: 'home' },
-  { id: 'p2', name: 'Work / School', address: 'Commercial sector campus', iconType: 'work' },
-  { id: 'p3', name: 'Family Contact Point', address: 'Secondary safe meeting location', iconType: 'family' },
-];
-
-export default function ModernSafetyPage({ onOpenSos }) {
-  const navigate = useNavigate();
-
+/**
+ * Consolidated Safety Guides Hub (/safety, /guides, /preparedness, /offline):
+ * Combines hazard preparedness instructions (Before, During, After),
+ * Emergency Kit & Evacuation Checklists, Offline Emergency Plan & SMS Draft Composer,
+ * and direct access to Disaster Academy courses & simulations.
+ */
+export default function ModernSafetyPage({ initialTab = 'guides' }) {
   const { t } = useTranslation();
-  const { coords, locationName, openCitySelector } = useDCLocation();
-  const [assessmentTimestamp, setAssessmentTimestamp] = useState(null);
+  const location = useLocation();
 
-  // Real operational data
-  const [shelters, setShelters] = useState([]);
-  const [alerts, setAlerts] = useState([]);
-  const [incidents, setIncidents] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  // Persistent checklist
-  const [checklist, setChecklist] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CHECKLIST_STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return DEFAULT_CHECKLIST;
-  });
-
-  // Persistent saved places
-  const [savedPlaces, setSavedPlaces] = useState(() => {
-    try {
-      const saved = localStorage.getItem(SAVED_PLACES_STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return DEFAULT_PLACES;
-  });
-
-  // Emergency contacts registry
-  const emergencyContacts = useMemo(
-    () => [
-      { name: 'National Emergency Dispatch', number: '112', type: 'Universal Police, Fire & Paramedic' },
-      { name: 'Disaster Cell Helpline (NDRF)', number: '1078', type: 'Disaster Management & Rescue' },
-      { name: 'Ambulance & Trauma Cell', number: '108', type: 'Emergency Medical Service' },
-      { name: 'Police Control Room', number: '100', type: 'Law & Order / Citizen Safety' },
-      { name: 'Fire Control Command', number: '101', type: 'Rescue & Fire Suppression' },
-    ],
-    []
-  );
-
-  // Load real backend data for perimeter assessment and shelters
-  useEffect(() => {
-    let isMounted = true;
-    const loadSafetyData = async () => {
-      try {
-        const [shelterRes, alertRes, incidentRes] = await Promise.allSettled([
-          fetchShelters(),
-          fetchAlerts(),
-          fetchIncidents(),
-        ]);
-
-        if (!isMounted) return;
-
-        if (shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value)) {
-          setShelters(shelterRes.value);
-        }
-        if (alertRes.status === 'fulfilled' && Array.isArray(alertRes.value)) {
-          setAlerts(alertRes.value.filter((a) => a && a.status !== 'resolved'));
-        }
-        if (incidentRes.status === 'fulfilled' && Array.isArray(incidentRes.value)) {
-          setIncidents(incidentRes.value);
-        }
-
-        setAssessmentTimestamp(
-          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        );
-      } catch (err) {
-        console.warn('Safety data load error:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    loadSafetyData();
-    return () => {
-      isMounted = false;
-    };
-  }, [coords]);
-
-  // Save checklist to localStorage
-  const toggleCheck = (id) => {
-    setChecklist((prev) => {
-      const updated = prev.map((c) => (c.id === id ? { ...c, checked: !c.checked } : c));
-      try {
-        localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+  const resolveInitialTab = () => {
+    const param = new URLSearchParams(location.search).get('tab');
+    if (param && ['guides', 'checklist', 'offline'].includes(param)) return param;
+    if (location.pathname.startsWith('/offline')) return 'offline';
+    return initialTab || 'guides';
   };
 
-  // Find nearest real shelter
-  const nearestShelter = useMemo(() => {
-    if (!shelters || shelters.length === 0) return null;
+  const [activeTab, setActiveTab] = useState(resolveInitialTab);
+  const [backendGuides, setBackendGuides] = useState([]);
+  const [loadingGuides, setLoadingGuides] = useState(true);
+  const [selectedDisasterId, setSelectedDisasterId] = useState('Earthquake');
+  const [phaseTab, setPhaseTab] = useState('during'); // 'before' | 'during' | 'after'
 
-    let closest = null;
-    let minDistance = Infinity;
+  // Checklists persisted locally
+  const [kitChecklist, setKitChecklist] = useState(() => offlineEmergencyStorage.getKitChecklist());
+  const [evacChecklist, setEvacChecklist] = useState(() => offlineEmergencyStorage.getEvacChecklist());
 
-    for (const s of shelters) {
-      const sLat = s.location?.coordinates?.[1] || s.latitude;
-      const sLon = s.location?.coordinates?.[0] || s.longitude;
-      if (sLat && sLon) {
-        const dist = getDistanceKm(coords.lat, coords.lon, sLat, sLon);
-        if (dist !== null && dist < minDistance) {
-          minDistance = dist;
-          closest = {
-            ...s,
-            distanceKm: dist,
-            walkingMins: Math.max(5, Math.round((dist / 4.5) * 60)),
-            drivingMins: Math.max(3, Math.round((dist / 30) * 60)),
-          };
-        }
+  // Offline status, personal contacts & medical consent
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [contacts, setContacts] = useState(() => offlineEmergencyStorage.getContacts());
+  const [newContactName, setNewContactName] = useState('');
+  const [newContactPhone, setNewContactPhone] = useState('');
+  const [hasMedicalConsent, setHasMedicalConsent] = useState(() => offlineEmergencyStorage.hasMedicalConsent());
+  const [medicalInfo, setMedicalInfo] = useState(
+    () =>
+      offlineEmergencyStorage.getMedicalInfo() || {
+        bloodType: 'Unknown',
+        allergies: '',
+        criticalConditions: '',
       }
-    }
+  );
+  const [smsStatusText, setSmsStatusText] = useState('EMERGENCY: Need assistance at my current location. Battery low.');
+  const [smsCopied, setSmsCopied] = useState(false);
 
-    return closest || shelters[0];
-  }, [shelters, coords]);
+  useEffect(() => {
+    setActiveTab(resolveInitialTab());
+  }, [location.pathname, location.search]);
 
-  // Perimeter Assessment Evaluation (Grounded in real data)
-  const perimeterAssessment = useMemo(() => {
-    const hasActiveAlert = alerts.length > 0;
-    const hasNearbyIncident = incidents.some((inc) => {
-      const iLat = inc.location?.coordinates?.[1] || inc.latitude;
-      const iLon = inc.location?.coordinates?.[0] || inc.longitude;
-      if (!iLat || !iLon) return false;
-      const dist = getDistanceKm(coords.lat, coords.lon, iLat, iLon);
-      return dist !== null && dist <= 5;
-    });
-
-    if (hasActiveAlert) {
-      return {
-        status: 'HAZARD_ALERT',
-        badge: 'ACTIVE ADVISORY BULLETIN',
-        headline: 'Active Regional Advisory In Effect',
-        explanation: `${alerts.length} emergency bulletin(s) active in your region. Review the instructions and avoid low-lying drainage corridors.`,
-        radius: 'Sector Perimeter',
-      };
-    }
-
-    if (hasNearbyIncident) {
-      return {
-        status: 'INCIDENT_NEARBY',
-        badge: 'FIELD DISRUPTIONS RECORDED',
-        headline: 'Field Incident Reported Near Your Sector',
-        explanation: 'Citizen reports indicate localized road waterlogging or obstructions within 5 km. Verify your travel route before departure.',
-        radius: '5 km Radius',
-      };
-    }
-
-    return {
-      status: 'NO_HAZARDS_DETECTED',
-      badge: 'OBSERVATIONAL ASSESSMENT',
-      headline: 'No hazards detected in available data',
-      explanation:
-        'No active emergency alerts, severe inundation reports, or high-risk incidents are logged for your 3 km perimeter. (Continue monitoring real-world surroundings).',
-      radius: '3 km Perimeter',
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
-  }, [alerts, incidents, coords]);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchPreparednessGuides()
+      .then((data) => {
+        if (mounted && Array.isArray(data)) {
+          setBackendGuides(data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setLoadingGuides(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Merge backend guides with offline safety cache cleanly so guides remain readable online or offline
+  const unifiedGuides = React.useMemo(() => {
+    const map = new Map();
+    backendGuides.forEach((g) => {
+      if (g?.disasterType) {
+        map.set(g.disasterType.toLowerCase(), {
+          id: g.disasterType,
+          name: g.disasterType,
+          title: g.title || `${g.disasterType} Safety Protocol`,
+          description: g.description || '',
+          before: g.before || [],
+          during: g.during || [],
+          after: g.after || [],
+          immediateAction: g.immediateAction || '',
+          dos: g.dos || [],
+          donts: g.donts || [],
+        });
+      }
+    });
+    OFFLINE_SAFETY_GUIDES.forEach((og) => {
+      const key = og.disaster.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          id: og.disaster,
+          name: og.disaster,
+          title: og.title,
+          description: `Offline cached safety guide (${og.lastVerified}).`,
+          before: og.safetyPrecautions || [],
+          during: og.immediateActions || [],
+          after: [og.whenToEvacuate, og.whenToContactServices].filter(Boolean),
+          dos: og.safetyPrecautions || [],
+          donts: og.thingsToAvoid || [],
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [backendGuides]);
+
+  const currentGuide =
+    unifiedGuides.find((g) => g.id.toLowerCase() === selectedDisasterId.toLowerCase()) || unifiedGuides[0];
+
+  const toggleKitItem = (id) => {
+    const next = kitChecklist.map((i) => (i.id === id ? { ...i, checked: !i.checked } : i));
+    setKitChecklist(next);
+    offlineEmergencyStorage.saveKitChecklist(next);
+  };
+
+  const toggleEvacItem = (id) => {
+    const next = evacChecklist.map((i) => (i.id === id ? { ...i, checked: !i.checked } : i));
+    setEvacChecklist(next);
+    offlineEmergencyStorage.saveEvacChecklist(next);
+  };
+
+  const handleAddContact = (e) => {
+    e.preventDefault();
+    if (!newContactName.trim() || !newContactPhone.trim()) return;
+    const updated = [
+      ...contacts,
+      { id: `c-${Date.now()}`, name: newContactName.trim(), phone: newContactPhone.trim(), relation: 'Personal' },
+    ];
+    setContacts(updated);
+    offlineEmergencyStorage.saveContacts(updated);
+    setNewContactName('');
+    setNewContactPhone('');
+  };
+
+  const handleRemoveContact = (id) => {
+    const updated = contacts.filter((c) => c.id !== id);
+    setContacts(updated);
+    offlineEmergencyStorage.saveContacts(updated);
+  };
+
+  const handleCopySmsDraft = () => {
+    navigator.clipboard?.writeText(smsStatusText);
+    setSmsCopied(true);
+    setTimeout(() => setSmsCopied(false), 2500);
+  };
 
   return (
-    <motion.div
-      className="dc-safety-container"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <div className="dc-safety-content">
-        {/* Page Header */}
-        <header className="dc-safety-page-header">
-          <div>
-            <span className="dc-section-subtitle">{t('emergency.emergencyServices', 'PERSONAL DEFENSE & PREPAREDNESS')}</span>
-            <h1 className="dc-page-title">{t('nav.safety', 'My Safety')}</h1>
-          </div>
-          <button
-            onClick={onOpenSos}
-            className="dc-btn-sos-compact"
-            title="Trigger Emergency SOS Protocol"
-            aria-label="Emergency SOS Dispatch"
-          >
-            <LifeBuoy size={16} />
-            <span>SOS</span>
-          </button>
-        </header>
-
-        {/* =====================================================================
-            1. GROUNDED PERIMETER SAFETY ASSESSMENT
-            ===================================================================== */}
-        <section className="dc-safety-section">
-          <div
-            className={`dc-safety-status-banner ${
-              perimeterAssessment.status === 'NO_HAZARDS_DETECTED' ? 'safe' : 'warning'
-            }`}
-          >
-            <div className="dc-status-icon-wrap">
-              {perimeterAssessment.status === 'NO_HAZARDS_DETECTED' ? (
-                <ShieldCheck size={28} />
-              ) : (
-                <AlertTriangle size={28} />
-              )}
-            </div>
-            <div className="dc-status-text-block">
-              <div className="dc-status-meta-row">
-                <span className="dc-status-label">{perimeterAssessment.badge}</span>
-                <span className="dc-status-radius-tag">{perimeterAssessment.radius}</span>
-                {assessmentTimestamp && (
-                  <span className="dc-status-time-tag">Verified {assessmentTimestamp}</span>
-                )}
-              </div>
-              <h2 className="dc-status-heading">
-                {perimeterAssessment.headline}
-              </h2>
-              <p className="dc-status-paragraph">
-                {perimeterAssessment.explanation}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* =====================================================================
-            2. NEAREST VERIFIED SHELTER (With Real Distance & Actions)
-            ===================================================================== */}
-        <section className="dc-safety-section">
-          <div className="dc-section-header-row">
-            <h2 className="dc-section-title">{t('shelters.shelterDirectory', 'Nearest Relief Shelter')}</h2>
-            <button
-              onClick={() => navigate('/shelters')}
-              className="dc-text-link"
-            >
-              <span>{t('shelters.viewAll', 'All Shelters')} ({shelters.length})</span>
-              <ExternalLink size={14} />
-            </button>
-          </div>
-
-          {nearestShelter ? (
-            <div className="dc-shelter-card">
-              <div className="dc-shelter-left">
-                <div className="dc-shelter-icon-bubble">
-                  <Home size={22} />
-                </div>
-                <div className="dc-shelter-details">
-                  <div className="dc-shelter-badges">
-                    <span className="dc-pill-indicator green">
-                      {nearestShelter.status || 'Verified Open'}
-                    </span>
-                    <span className="dc-pill-indicator muted">
-                      {nearestShelter.capacity
-                        ? `${nearestShelter.capacity} capacity`
-                        : 'Capacity: Verified on arrival'}
-                    </span>
-                  </div>
-                  <h3 className="dc-shelter-name">
-                    {nearestShelter.name || 'Community Emergency Shelter'}
-                  </h3>
-                  <span className="dc-shelter-address">
-                    {nearestShelter.address || locationName}
-                    {nearestShelter.distanceKm != null && (
-                      <> · <strong>{nearestShelter.distanceKm} km</strong> ({nearestShelter.walkingMins} min walk · {nearestShelter.drivingMins} min drive)</>
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              <div className="dc-shelter-actions">
-                <a
-                  href={`https://maps.google.com/?q=${encodeURIComponent(
-                    nearestShelter.address || nearestShelter.name
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="dc-btn-primary"
-                  title="Open driving / walking directions"
-                >
-                  <Navigation size={15} />
-                  <span>{t('common.directions', 'Directions')}</span>
-                </a>
-                <a
-                  href={`tel:${nearestShelter.contactPhone || nearestShelter.phone || '112'}`}
-                  className="dc-btn-secondary"
-                  title="Call facility"
-                >
-                  <PhoneCall size={14} />
-                  <span>{t('common.call', 'Call Facility')}</span>
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="dc-empty-shelter-card">
-              <MapPin size={24} className="dc-empty-icon" />
-              <h4>{t('shelters.noSheltersFound', 'No Verified Shelter Recorded Within Range')}</h4>
-              <p>
-                No active shelter facilities are presently mapped in this sector directory. For official relocation routing, dial <strong>112</strong> immediately.
-              </p>
-              <button
-                onClick={() => navigate('/shelters')}
-                className="dc-btn-secondary"
-              >
-                <span>{t('shelters.browseAll', 'Browse Full Directory')}</span>
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* =====================================================================
-            3. EMERGENCY CONTACTS (Tap-To-Call Direct Access)
-            ===================================================================== */}
-        <section className="dc-safety-section">
-          <div className="dc-section-header-row">
-            <h2 className="dc-section-title">{t('landing.civilDefenseHotlines', 'Verified Emergency Helplines')}</h2>
-            <span className="dc-contacts-caption">{t('safety.tapToDial', 'Tap to dial instantly')}</span>
-          </div>
-          <div className="dc-contacts-grid">
-            {emergencyContacts.map((contact, idx) => (
-              <a
-                key={idx}
-                href={`tel:${contact.number}`}
-                className="dc-contact-card"
-                title={`Call ${contact.name} (${contact.number})`}
-              >
-                <div className="dc-contact-info">
-                  <span className="dc-contact-name">{contact.name}</span>
-                  <span className="dc-contact-type">{contact.type}</span>
-                </div>
-                <div className="dc-contact-dial">
-                  <PhoneCall size={16} />
-                  <span>{contact.number}</span>
-                </div>
-              </a>
-            ))}
-          </div>
-        </section>
-
-        {/* =====================================================================
-            4. SAVED EMERGENCY LOCATIONS (Family & Home Defense)
-            ===================================================================== */}
-        <section className="dc-safety-section">
-          <div className="dc-section-header-row">
-            <h2 className="dc-section-title">{t('safety.savedLocations', 'Saved Locations')}</h2>
-            <span className="dc-contacts-caption">{t('safety.monitoredSectors', 'Monitored Sectors')}</span>
-          </div>
-          <div className="dc-saved-places-list">
-            {savedPlaces.map((place) => {
-              const Icon =
-                place.iconType === 'work'
-                  ? Briefcase
-                  : place.iconType === 'family'
-                  ? Users
-                  : Home;
-              return (
-                <div key={place.id} className="dc-place-row">
-                  <div className="dc-place-left">
-                    <div className="dc-place-icon-box">
-                      <Icon size={18} />
-                    </div>
-                    <div>
-                      <h4 className="dc-place-name">{place.name}</h4>
-                      <span className="dc-place-address">{place.address}</span>
-                    </div>
-                  </div>
-                  <span className="dc-place-status-pill safe">
-                    {t('safety.perimeterMonitored', 'Perimeter Monitored')}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* =====================================================================
-            5. PREPAREDNESS CHECKLIST (Persisted in Local Storage)
-            ===================================================================== */}
-        <section className="dc-safety-section">
-          <div className="dc-section-header-row">
-            <h2 className="dc-section-title">{t('safety.checklistTitle', '72-Hour Preparedness Checklist')}</h2>
-            <span className="dc-checklist-counter">
-              {checklist.filter((c) => c.checked).length} {t('common.of', 'of')} {checklist.length} {t('common.complete', 'Complete')}
+    <div className="dc-page-shell" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Header */}
+      <div className="dc-section-header-card">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <span className={`badge ${isOnline ? 'badge-success' : 'badge-warning'}`}>
+              {isOnline ? <Wifi size={12} /> : <WifiOff size={12} />}
+              <span>{isOnline ? 'Online + Offline Cached' : 'Offline Mode Active'}</span>
             </span>
           </div>
-          <div className="dc-checklist-box">
-            {checklist.map((item) => (
-              <div
-                key={item.id}
-                className={`dc-checklist-item ${item.checked ? 'completed' : ''}`}
-                onClick={() => toggleCheck(item.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleCheck(item.id);
-                  }
-                }}
-                aria-pressed={item.checked}
-              >
-                {item.checked ? (
-                  <CheckSquare size={18} className="dc-check-icon checked" />
-                ) : (
-                  <Square size={18} className="dc-check-icon" />
-                )}
-                <span className="dc-check-text">{item.text}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+          <h1 className="dc-section-title">{t('nav.safetyGuides', 'Disaster Safety Guides & Preparedness')}</h1>
+          <p className="dc-section-subtitle-text">
+            Step-by-step instructions before, during, and after disasters, plus checklists and offline emergency plans.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <Link to="/academy" className="btn btn-outline btn-sm">
+            <GraduationCap size={14} />
+            <span>Disaster Academy Courses</span>
+          </Link>
+          <Link to="/academy/simulations" className="btn btn-primary btn-sm">
+            <Compass size={14} />
+            <span>Practice Simulations</span>
+          </Link>
+        </div>
       </div>
-    </motion.div>
+
+      {/* Main Hub Tabs */}
+      <div className="dc-tabs-bar" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'guides'}
+          onClick={() => setActiveTab('guides')}
+          className={`dc-tab-pill ${activeTab === 'guides' ? 'active' : ''}`}
+        >
+          <BookOpen size={15} />
+          <span>Preparedness Guides ({unifiedGuides.length})</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'checklist'}
+          onClick={() => setActiveTab('checklist')}
+          className={`dc-tab-pill ${activeTab === 'checklist' ? 'active' : ''}`}
+        >
+          <CheckSquare size={15} />
+          <span>Emergency Kit & Evacuation Checklist</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'offline'}
+          onClick={() => setActiveTab('offline')}
+          className={`dc-tab-pill ${activeTab === 'offline' ? 'active' : ''}`}
+        >
+          <WifiOff size={15} />
+          <span>Offline Plan, Contacts & SMS Draft</span>
+        </button>
+      </div>
+
+      {/* TAB 1: PREPAREDNESS GUIDES */}
+      {activeTab === 'guides' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Disaster Selector Chips */}
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-body" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {unifiedGuides.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setSelectedDisasterId(g.id)}
+                  className={`btn btn-sm ${currentGuide?.id === g.id ? 'btn-primary' : 'btn-outline'}`}
+                >
+                  {g.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loadingGuides && backendGuides.length === 0 ? (
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-body" style={{ color: '#64748B', fontSize: '0.88rem' }}>
+                Loading safety guides...
+              </div>
+            </div>
+          ) : currentGuide ? (
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-header" style={{ flexWrap: 'wrap' }}>
+                <div>
+                  <h2 className="dc-panel-card-title" style={{ fontSize: '1.15rem' }}>
+                    <ShieldAlert size={18} color="#DC2626" />
+                    <span>{currentGuide.title}</span>
+                  </h2>
+                  {currentGuide.description && (
+                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#475569' }}>
+                      {currentGuide.description}
+                    </p>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {[
+                    { id: 'before', label: 'Before' },
+                    { id: 'during', label: 'During (Immediate)' },
+                    { id: 'after', label: 'After & Recovery' },
+                  ].map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPhaseTab(p.id)}
+                      className={`btn btn-sm ${phaseTab === p.id ? 'btn-primary' : 'btn-outline'}`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {phaseTab === 'during' && currentGuide.immediateAction && (
+                  <div
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: '8px',
+                      background: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      color: '#7F1D1D',
+                      fontSize: '0.9rem',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <strong style={{ display: 'block', marginBottom: '4px' }}>Immediate Action</strong>
+                    {currentGuide.immediateAction}
+                  </div>
+                )}
+
+                <div>
+                  <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: '#0F172A', margin: '0 0 10px' }}>
+                    {phaseTab === 'before'
+                      ? 'Preparation Steps (Before)'
+                      : phaseTab === 'during'
+                      ? 'Safety Steps During the Event'
+                      : 'Recovery & Safety After the Event'}
+                  </h3>
+                  <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px', color: '#334155', fontSize: '0.9rem', lineHeight: 1.5 }}>
+                    {(currentGuide[phaseTab] && currentGuide[phaseTab].length > 0
+                      ? currentGuide[phaseTab]
+                      : ['Monitor local authorities and dial 112 in an immediate emergency.']
+                    ).map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {(currentGuide.dos?.length > 0 || currentGuide.donts?.length > 0) && (
+                  <div className="grid-cols-2">
+                    <div style={{ padding: '14px', borderRadius: '8px', background: '#F0FDF4', border: '1px solid #BBF7D0' }}>
+                      <strong style={{ color: '#15803D', fontSize: '0.88rem', display: 'block', marginBottom: '8px' }}>
+                        Recommended Actions (Do)
+                      </strong>
+                      <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.84rem', color: '#166534', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {currentGuide.dos.map((d, idx) => (
+                          <li key={idx}>{d}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div style={{ padding: '14px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA' }}>
+                      <strong style={{ color: '#B91C1C', fontSize: '0.88rem', display: 'block', marginBottom: '8px' }}>
+                        Actions to Avoid (Do Not)
+                      </strong>
+                      <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.84rem', color: '#991B1B', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {currentGuide.donts.map((d, idx) => (
+                          <li key={idx}>{d}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* TAB 2: EMERGENCY KIT & EVACUATION CHECKLIST */}
+      {activeTab === 'checklist' && (
+        <div className="grid-cols-2">
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-header">
+              <h2 className="dc-panel-card-title">72-Hour Emergency Kit Checklist</h2>
+              <span className="badge badge-info">
+                {kitChecklist.filter((i) => i.checked).length} / {kitChecklist.length} Packed
+              </span>
+            </div>
+            <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {kitChecklist.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => toggleKitItem(item.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: `1px solid ${item.checked ? '#99F6E4' : '#E2E8F0'}`,
+                    background: item.checked ? '#F0FDFA' : '#FFFFFF',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    width: '100%',
+                  }}
+                >
+                  {item.checked ? (
+                    <CheckSquare size={18} color="#0F766E" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  ) : (
+                    <Square size={18} color="#94A3B8" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  )}
+                  <span style={{ fontSize: '0.86rem', color: item.checked ? '#0F766E' : '#0F172A', textDecoration: item.checked ? 'line-through' : 'none' }}>
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-header">
+              <h2 className="dc-panel-card-title">Rapid Evacuation Checklist</h2>
+              <span className="badge badge-success">
+                {evacChecklist.filter((i) => i.checked).length} / {evacChecklist.length} Ready
+              </span>
+            </div>
+            <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {evacChecklist.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => toggleEvacItem(item.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: `1px solid ${item.checked ? '#99F6E4' : '#E2E8F0'}`,
+                    background: item.checked ? '#F0FDFA' : '#FFFFFF',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    width: '100%',
+                  }}
+                >
+                  {item.checked ? (
+                    <CheckSquare size={18} color="#0F766E" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  ) : (
+                    <Square size={18} color="#94A3B8" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  )}
+                  <span style={{ fontSize: '0.86rem', color: item.checked ? '#0F766E' : '#0F172A', textDecoration: item.checked ? 'line-through' : 'none' }}>
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: OFFLINE MODE, PERSONAL PLAN & SMS DRAFT COMPOSER */}
+      {activeTab === 'offline' && (
+        <div className="grid-cols-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Offline Personal Contacts */}
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-header">
+                <h2 className="dc-panel-card-title">
+                  <PhoneCall size={16} color="#0F2942" />
+                  <span>Saved Local Emergency Contacts</span>
+                </h2>
+              </div>
+              <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748B' }}>
+                  Stored only in your browser local storage so they remain readable even without mobile data.
+                </p>
+
+                {contacts.map((c) => (
+                  <div
+                    key={c.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #E2E8F0',
+                      background: '#F8FAFC',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#0F172A' }}>{c.name}</div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748B' }}>{c.phone || 'No number saved'}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      {c.phone && (
+                        <a href={`tel:${c.phone}`} className="btn btn-outline btn-sm">Dial</a>
+                      )}
+                      <button type="button" onClick={() => handleRemoveContact(c.id)} className="btn btn-ghost btn-sm" aria-label="Remove contact">
+                        <Trash2 size={14} color="#DC2626" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                <form onSubmit={handleAddContact} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={{ flex: '1 1 130px' }}
+                    placeholder="Contact name"
+                    value={newContactName}
+                    onChange={(e) => setNewContactName(e.target.value)}
+                  />
+                  <input
+                    type="tel"
+                    className="form-input"
+                    style={{ flex: '1 1 130px' }}
+                    placeholder="Phone number"
+                    value={newContactPhone}
+                    onChange={(e) => setNewContactPhone(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    <Plus size={14} />
+                    <span>Save</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* Medical Card Consent */}
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-header">
+                <h2 className="dc-panel-card-title">
+                  <HeartPulse size={16} color="#DC2626" />
+                  <span>Local Medical Reference Card</span>
+                </h2>
+              </div>
+              <div className="dc-panel-card-body">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#334155', marginBottom: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={hasMedicalConsent}
+                    onChange={(e) => {
+                      const val = e.target.checked;
+                      setHasMedicalConsent(val);
+                      offlineEmergencyStorage.setMedicalConsent(val);
+                    }}
+                  />
+                  <span>Store basic medical details locally on this device for offline access</span>
+                </label>
+
+                {hasMedicalConsent && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Blood Group (e.g. O+)"
+                      value={medicalInfo.bloodType || ''}
+                      onChange={(e) => {
+                        const next = { ...medicalInfo, bloodType: e.target.value };
+                        setMedicalInfo(next);
+                        offlineEmergencyStorage.saveMedicalInfo(next);
+                      }}
+                    />
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Allergies / Critical Medications"
+                      value={medicalInfo.allergies || ''}
+                      onChange={(e) => {
+                        const next = { ...medicalInfo, allergies: e.target.value };
+                        setMedicalInfo(next);
+                        offlineEmergencyStorage.saveMedicalInfo(next);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: SMS Draft Generator (Honest Disclaimer) & Academy Link */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-header">
+                <h2 className="dc-panel-card-title">
+                  <MessageSquare size={16} color="#0F2942" />
+                  <span>Low-Connectivity SMS Draft Composer</span>
+                </h2>
+              </div>
+              <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="dc-honest-notice">
+                  <Info size={16} color="#0F2942" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <span>
+                    DisasterChain prepares the SMS text below on your device. Opening SMS launches your phone’s native messaging app — DisasterChain does <strong>not</strong> transmit or confirm SMS delivery automatically.
+                  </span>
+                </div>
+
+                <textarea
+                  rows={4}
+                  className="form-textarea"
+                  value={smsStatusText}
+                  onChange={(e) => setSmsStatusText(e.target.value)}
+                />
+
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button type="button" onClick={handleCopySmsDraft} className="btn btn-outline btn-sm">
+                    {smsCopied ? <Check size={14} color="#0F766E" /> : <Copy size={14} />}
+                    <span>{smsCopied ? 'Draft Copied' : 'Copy SMS Draft'}</span>
+                  </button>
+                  <a href={`sms:?body=${encodeURIComponent(smsStatusText)}`} className="btn btn-primary btn-sm">
+                    <MessageSquare size={14} />
+                    <span>Open Device SMS App</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                <div>
+                  <strong style={{ color: '#0F172A', fontSize: '0.94rem' }}>Disaster Academy & Branching Simulations</strong>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#64748B' }}>
+                    Complete structured preparedness lessons and interactive response drills.
+                  </p>
+                </div>
+                <Link to="/academy" className="btn btn-outline btn-sm" style={{ flexShrink: 0 }}>
+                  <span>Open Academy</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

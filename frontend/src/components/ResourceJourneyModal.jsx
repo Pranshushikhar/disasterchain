@@ -69,14 +69,14 @@ const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) =>
                     height: '16px',
                     borderRadius: '50%',
                     background: isCompleted ? '#10b981' : isActive ? '#6366f1' : '#334155',
-                    border: '3px solid #0d172e',
+                    border: '3px solid #FFFFFF',
                     boxShadow: isActive ? '0 0 10px #6366f1' : isCompleted ? '0 0 8px rgba(16, 185, 129, 0.4)' : 'none',
                   }}
                 />
 
                 <div
                   style={{
-                    background: 'rgba(15, 24, 44, 0.75)',
+                    background: '#F8FAFC',
                     border: `1px solid ${isActive ? 'rgba(99, 102, 241, 0.45)' : 'var(--border-subtle)'}`,
                     borderRadius: 'var(--radius-md)',
                     padding: '0.85rem 1.1rem',
@@ -109,9 +109,9 @@ const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) =>
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <span style={{ color: '#818cf8', fontWeight: 700 }}>⛓️ {t('transparency.proof', 'Immutable Verification Proof:')}</span>
+            <span style={{ color: '#0F2942', fontWeight: 700 }}>⛓️ {t('transparency.proof', 'Immutable Verification Proof:')}</span>
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: '#c7d2fe', wordBreak: 'break-all' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: '#1E293B', wordBreak: 'break-all' }}>
             {targetData.blockchainTransactionId || '0x7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069'}
           </div>
         </div>

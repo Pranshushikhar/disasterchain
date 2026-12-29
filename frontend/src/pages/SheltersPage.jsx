@@ -1,47 +1,91 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
-import { fetchShelters } from '../services/api';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  Building2,
+  HeartPulse,
+  MapPin,
+  PhoneCall,
+  Navigation,
+  RefreshCw,
+  Search,
+  Map as MapIcon,
+  CheckCircle2,
+  ShieldCheck,
+} from 'lucide-react';
+import { fetchShelters, fetchResources } from '../services/api';
 import ShelterDetailModal from '../components/ShelterDetailModal';
-import SourceBadge from '../components/SourceBadge';
-import Icon from '../components/Icons';
+import ResourceDetailModal from '../components/ResourceDetailModal';
 import { useTranslation } from '../i18n/i18n';
 
-const SheltersPage = () => {
+/**
+ * Consolidated Shelters & Essential Resources Directory
+ * Merges Shelter Capacity Tracking (/shelters) and Hospitals/Emergency Services (/resources).
+ */
+const SheltersPage = ({ initialTab = 'shelters' }) => {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const searchParams = new URLSearchParams(location.search);
+
   const incidentTitle = searchParams.get('incident') || location.state?.incidentTitle;
   const incidentLat = parseFloat(searchParams.get('lat') || location.state?.latitude);
   const incidentLon = parseFloat(searchParams.get('lon') || location.state?.longitude);
   const hasIncidentContext = Boolean(incidentTitle || (!isNaN(incidentLat) && !isNaN(incidentLon)));
 
+  const urlTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    urlTab === 'resources' || location.pathname === '/resources' ? 'resources' : initialTab
+  );
+
+  useEffect(() => {
+    const paramTab = new URLSearchParams(location.search).get('tab');
+    if (paramTab === 'resources' || location.pathname === '/resources') {
+      setActiveTab('resources');
+    } else if (paramTab === 'shelters') {
+      setActiveTab('shelters');
+    }
+  }, [location.search, location.pathname]);
+
+  // Shelters State
   const [shelters, setShelters] = useState([]);
+  const [resources, setResources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // Filters
   const [filterFacility, setFilterFacility] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [filterResType, setFilterResType] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedShelter, setSelectedShelter] = useState(null);
 
-  const loadShelters = async () => {
+  // Detail Modals
+  const [selectedShelter, setSelectedShelter] = useState(null);
+  const [selectedResource, setSelectedResource] = useState(null);
+
+  const loadDirectoryData = async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchShelters();
-      setShelters(data || []);
+      const [shelterRes, resourceRes] = await Promise.allSettled([
+        fetchShelters(),
+        fetchResources(),
+      ]);
+      setShelters(shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value) ? shelterRes.value : []);
+      setResources(resourceRes.status === 'fulfilled' && Array.isArray(resourceRes.value) ? resourceRes.value : []);
+      if (shelterRes.status === 'rejected' && resourceRes.status === 'rejected') {
+        setError('Unable to load shelter and essential service records from server.');
+      }
     } catch (err) {
-      console.error('Error fetching shelters:', err);
-      setError('Unable to load shelter directory from backend server.');
+      setError('Unable to load directory data from server.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadShelters();
+    loadDirectoryData();
   }, []);
 
-  // Filter and search
   const filteredShelters = useMemo(() => {
     return shelters.filter((s) => {
       if (filterFacility !== 'ALL') {
@@ -50,7 +94,6 @@ const SheltersPage = () => {
         );
         if (!hasFacility) return false;
       }
-
       if (filterStatus !== 'ALL') {
         if (filterStatus === 'Available') {
           if (s.status !== 'Open' || s.capacity - s.occupancy <= 0) return false;
@@ -60,414 +103,420 @@ const SheltersPage = () => {
           return false;
         }
       }
-
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchesName = s.name?.toLowerCase().includes(q);
-        const matchesAddress = s.address?.toLowerCase().includes(q);
-        const matchesFacilities = s.facilities?.some((f) => f.toLowerCase().includes(q));
-        if (!matchesName && !matchesAddress && !matchesFacilities) return false;
+        const mName = s.name?.toLowerCase().includes(q);
+        const mAddr = s.address?.toLowerCase().includes(q);
+        const mFac = s.facilities?.some((f) => f.toLowerCase().includes(q));
+        if (!mName && !mAddr && !mFac) return false;
       }
-
       return true;
     });
   }, [shelters, filterFacility, filterStatus, searchQuery]);
 
-  // Derived real metrics
+  const filteredResources = useMemo(() => {
+    return resources.filter((r) => {
+      if (filterResType !== 'ALL' && r.type?.toLowerCase() !== filterResType.toLowerCase()) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const mName = r.name?.toLowerCase().includes(q);
+        const mType = r.type?.toLowerCase().includes(q);
+        const mAddr = r.address?.toLowerCase().includes(q);
+        const mPhone = r.phone?.toLowerCase().includes(q);
+        if (!mName && !mType && !mAddr && !mPhone) return false;
+      }
+      return true;
+    });
+  }, [resources, filterResType, searchQuery]);
+
   const totalCapacity = useMemo(() => shelters.reduce((acc, s) => acc + (Number(s.capacity) || 0), 0), [shelters]);
   const totalOccupancy = useMemo(() => shelters.reduce((acc, s) => acc + (Number(s.occupancy) || 0), 0), [shelters]);
   const totalAvailableBeds = Math.max(0, totalCapacity - totalOccupancy);
   const openSheltersCount = useMemo(() => shelters.filter((s) => s.status === 'Open' && s.capacity - s.occupancy > 0).length, [shelters]);
-  const avgOccupancyRate = totalCapacity > 0 ? Math.round((totalOccupancy / totalCapacity) * 100) : 0;
 
-  // Recommended shelter ONLY if actual active incident context exists
   const recommendedShelter = useMemo(() => {
     if (!hasIncidentContext) return null;
-
     const openList = shelters.filter((s) => s.status === 'Open' && s.capacity - s.occupancy > 0);
     if (openList.length === 0) return null;
-
     if (!isNaN(incidentLat) && !isNaN(incidentLon)) {
-      // Sort by proximity and available capacity
       return [...openList].sort((a, b) => {
-        const dLatA = Math.abs(a.latitude - incidentLat);
-        const dLonA = Math.abs(a.longitude - incidentLon);
-        const distA = Math.sqrt(dLatA * dLatA + dLonA * dLonA);
-
-        const dLatB = Math.abs(b.latitude - incidentLat);
-        const dLonB = Math.abs(b.longitude - incidentLon);
-        const distB = Math.sqrt(dLatB * dLatB + dLonB * dLonB);
-
+        const distA = Math.hypot((a.latitude || 0) - incidentLat, (a.longitude || 0) - incidentLon);
+        const distB = Math.hypot((b.latitude || 0) - incidentLat, (b.longitude || 0) - incidentLon);
         return distA - distB;
       })[0];
     }
-
     return [...openList].sort((a, b) => (b.capacity - b.occupancy) - (a.capacity - a.occupancy))[0];
   }, [shelters, hasIncidentContext, incidentLat, incidentLon]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-      {/* Top Header */}
-      <div
-        className="spatial-panel"
-        style={{
-          padding: '1.5rem 2rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          background: 'var(--dc-surface, #F8F5EE)',
-          border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))',
-          borderRadius: '12px',
-        }}
-      >
+    <div className="dc-page-shell" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Header */}
+      <div className="dc-section-header-card">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-            <span className="badge badge-info" style={{ background: 'rgba(73, 107, 90, 0.12)', color: 'var(--dc-forest, #263F35)', borderColor: 'rgba(73, 107, 90, 0.25)' }}>{t('nav.reliefShelters').toUpperCase()}</span>
-            <SourceBadge
-              source="Registered Civil Defense Registry (Operator Maintained)"
-              confidence="High"
-              updatedAt="Operator Updated"
-              isOfficial={false}
-              compact={true}
-            />
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 800, color: 'var(--dc-text, #1E2725)', marginBottom: '0.25rem' }}>
-            {t('shelters.shelterTitle')}
-          </h1>
-          <p style={{ color: 'var(--dc-text-secondary, #65706B)', fontSize: '0.85rem' }}>
-            {t('shelters.shelterSubtitle')}
+          <h1 className="dc-section-title">{t('nav.sheltersResources', 'Shelters & Emergency Resources')}</h1>
+          <p className="dc-section-subtitle-text">
+            {t('shelters.shelterSubtitle', 'Verify open relief shelters, available bed capacity, hospitals, fire stations, and civil facilities.')}
           </p>
         </div>
 
-        <button
-          onClick={loadShelters}
-          className="btn btn-secondary btn-sm"
-          title="Refresh live shelter metrics"
-        >
-          <Icon name="refresh-cw" size={14} />
-          <span>{t('common.refresh')}</span>
-        </button>
-      </div>
-
-      {/* Telemetry KPI Metrics */}
-      <div className="grid-cols-4">
-        <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
-          <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.availableBeds').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: 'var(--dc-forest, #263F35)' }}>{totalAvailableBeds.toLocaleString()}</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('common.open')}</div>
-        </div>
-
-        <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
-          <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.totalCapacity').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: '#4F8060' }}>{totalCapacity.toLocaleString()}</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.totalCapacity')}</div>
-        </div>
-
-        <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
-          <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.availableSafeHavens').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: '#C38A35' }}>{openSheltersCount} / {shelters.length}</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('common.active')}</div>
-        </div>
-
-        <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
-          <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.capacityRate').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: avgOccupancyRate > 80 ? '#C94B4B' : 'var(--dc-text, #1E2725)' }}>{avgOccupancyRate}%</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.occupancy')}</div>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => navigate('/map')} className="btn btn-outline btn-sm">
+            <MapIcon size={14} />
+            <span>View on Map</span>
+          </button>
+          <button type="button" onClick={loadDirectoryData} className="btn btn-primary btn-sm">
+            <RefreshCw size={14} />
+            <span>{t('common.refresh', 'Refresh')}</span>
+          </button>
         </div>
       </div>
 
-      {/* Recommended Shelter Spotlight Card */}
+      {/* 4 Real Metric Summary Cards */}
+      <div className="dc-kpi-row-4">
+        <div className="dc-home-kpi-card" style={{ borderLeft: '4px solid #0F766E' }} onClick={() => setActiveTab('shelters')}>
+          <div className="dc-home-kpi-label">
+            <span>{t('shelters.availableBeds', 'Available Beds')}</span>
+            <Building2 size={15} color="#0F766E" />
+          </div>
+          <div className="dc-home-kpi-value" style={{ color: '#0F766E' }}>
+            {loading ? '...' : totalAvailableBeds.toLocaleString()}
+          </div>
+          <div className="dc-home-kpi-meta">Across {totalCapacity.toLocaleString()} total beds</div>
+        </div>
+
+        <div className="dc-home-kpi-card" style={{ borderLeft: '4px solid #0F2942' }} onClick={() => setActiveTab('shelters')}>
+          <div className="dc-home-kpi-label">
+            <span>{t('shelters.openShelters', 'Open Shelters')}</span>
+            <CheckCircle2 size={15} color="#0F2942" />
+          </div>
+          <div className="dc-home-kpi-value">
+            {loading ? '...' : `${openSheltersCount} / ${shelters.length}`}
+          </div>
+          <div className="dc-home-kpi-meta">Operator-maintained capacity</div>
+        </div>
+
+        <div className="dc-home-kpi-card" style={{ borderLeft: '4px solid #DC2626' }} onClick={() => setActiveTab('resources')}>
+          <div className="dc-home-kpi-label">
+            <span>Hospitals & Services</span>
+            <HeartPulse size={15} color="#DC2626" />
+          </div>
+          <div className="dc-home-kpi-value">
+            {loading ? '...' : resources.length}
+          </div>
+          <div className="dc-home-kpi-meta">Verified medical & rescue contacts</div>
+        </div>
+
+        <div className="dc-home-kpi-card" style={{ borderLeft: '4px solid #0284C7' }} onClick={() => setActiveTab('resources')}>
+          <div className="dc-home-kpi-label">
+            <span>Active Services</span>
+            <ShieldCheck size={15} color="#0284C7" />
+          </div>
+          <div className="dc-home-kpi-value">
+            {loading ? '...' : resources.filter((r) => r.status === 'Operational' || r.status === 'Available').length}
+          </div>
+          <div className="dc-home-kpi-meta">Operational status reported</div>
+        </div>
+      </div>
+
+      {/* Contextual Recommended Shelter if navigated from incident */}
       {hasIncidentContext && recommendedShelter && (
         <div
-          className="spatial-panel"
           style={{
-            border: '1px solid var(--dc-earth-green, #496B5A)',
-            background: 'var(--dc-surface-2, #E7DECD)',
-            boxShadow: '0 4px 16px rgba(73, 107, 90, 0.12)',
+            padding: '16px 20px',
             borderRadius: '12px',
-            padding: '1.25rem 1.5rem',
+            background: '#F0FDFA',
+            border: '1px solid #99F6E4',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
-            gap: '1rem',
+            gap: '12px',
           }}
         >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-              <span className="badge badge-success" style={{ fontSize: '0.68rem', fontWeight: 800, background: 'rgba(79, 128, 96, 0.15)', color: '#4F8060', border: '1px solid rgba(79, 128, 96, 0.3)' }}>
-                ⭐ {t('shelters.optimalSafeHaven')}
-              </span>
-              <span className="micro-label" style={{ color: 'var(--dc-forest, #263F35)' }}>
-                {incidentTitle ? `CONTEXT: ${incidentTitle.toUpperCase()}` : t('shelters.optimalSafeHaven')}
-              </span>
+            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0F766E', textTransform: 'uppercase' }}>
+              Nearest Available Shelter {incidentTitle ? `(${incidentTitle})` : ''}
             </div>
-            <div style={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--dc-text, #1E2725)', fontFamily: 'var(--font-display)' }}>
-              {recommendedShelter.name}
-            </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)' }}>
-              📍 {recommendedShelter.address} • {t('common.contact')}: {recommendedShelter.phone}
+            <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#0F172A' }}>{recommendedShelter.name}</div>
+            <div style={{ fontSize: '0.82rem', color: '#475569' }}>
+              {recommendedShelter.address} · {recommendedShelter.capacity - recommendedShelter.occupancy} open beds
             </div>
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.5rem', color: 'var(--dc-forest, #263F35)' }}>
-                {recommendedShelter.capacity - recommendedShelter.occupancy} {t('shelters.openBedsAvailable')}
-              </div>
-              <div className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>
-                {t('shelters.totalCapacity')}: {recommendedShelter.capacity}
-              </div>
-            </div>
-
-            <button
-              onClick={() => setSelectedShelter(recommendedShelter)}
-              className="btn btn-primary btn-sm"
-            >
-              {t('shelters.inspectFacility')} →
-            </button>
-          </div>
+          <button type="button" onClick={() => setSelectedShelter(recommendedShelter)} className="btn btn-primary btn-sm">
+            Inspect Facility
+          </button>
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div
-        className="spatial-panel"
-        style={{
-          padding: '1rem 1.5rem',
-          background: 'var(--dc-surface, #F8F5EE)',
-          border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))',
-          borderRadius: '12px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <input
-          type="text"
-          className="form-input"
-          style={{ maxWidth: '280px', padding: '0.45rem 0.85rem', fontSize: '0.82rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
-          placeholder={t('shelters.searchShelters')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
+      {/* Tabs: Shelters vs Essential Services */}
+      <div className="dc-tabs-bar" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'shelters'}
+          onClick={() => setActiveTab('shelters')}
+          className={`dc-tab-pill ${activeTab === 'shelters' ? 'active' : ''}`}
+        >
+          <Building2 size={15} />
+          <span>Emergency Shelters ({shelters.length})</span>
+        </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <select
-            className="form-select"
-            style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.82rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-          >
-            <option value="ALL">{t('shelters.allStatuses')}</option>
-            <option value="Available">{t('common.open')}</option>
-            <option value="Full">{t('shelters.fullShelterNotice')}</option>
-            <option value="Standby">{t('common.pending')}</option>
-          </select>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'resources'}
+          onClick={() => setActiveTab('resources')}
+          className={`dc-tab-pill ${activeTab === 'resources' ? 'active' : ''}`}
+        >
+          <HeartPulse size={15} />
+          <span>Hospitals & Essential Services ({resources.length})</span>
+        </button>
+      </div>
 
-          <select
-            className="form-select"
-            style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.82rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
-            value={filterFacility}
-            onChange={(e) => setFilterFacility(e.target.value)}
-          >
-            <option value="ALL">{t('shelters.facilities')}</option>
-            <option value="Medical">{t('shelters.medicalFacility')}</option>
-            <option value="Food">{t('shelters.foodSupply')}</option>
-            <option value="Power">{t('shelters.powerBackup')}</option>
-          </select>
+      {/* Filter Bar */}
+      <div className="dc-panel-card">
+        <div className="dc-panel-card-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '340px' }}>
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '12px', color: '#64748B' }} />
+            <input
+              type="text"
+              className="form-input"
+              style={{ paddingLeft: '36px' }}
+              placeholder={activeTab === 'shelters' ? t('shelters.searchShelters', 'Search shelters by name or area...') : 'Search hospitals, fire stations, phone...'}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          {activeTab === 'shelters' ? (
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <select
+                className="form-select"
+                style={{ width: 'auto' }}
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="Available">Open Beds Available</option>
+                <option value="Full">Full Capacity</option>
+              </select>
+
+              <select
+                className="form-select"
+                style={{ width: 'auto' }}
+                value={filterFacility}
+                onChange={(e) => setFilterFacility(e.target.value)}
+              >
+                <option value="ALL">All Facilities</option>
+                <option value="Medical">Medical Support</option>
+                <option value="Food">Food Supply</option>
+                <option value="Water">Drinking Water</option>
+                <option value="Electricity">Electricity / Power</option>
+              </select>
+            </div>
+          ) : (
+            <select
+              className="form-select"
+              style={{ width: 'auto' }}
+              value={filterResType}
+              onChange={(e) => setFilterResType(e.target.value)}
+            >
+              <option value="ALL">All Service Types</option>
+              <option value="Hospital">Hospitals & Trauma Centers</option>
+              <option value="Fire Station">Fire Stations</option>
+              <option value="Police Station">Police Stations</option>
+              <option value="Relief Center">Relief Distribution Centers</option>
+              <option value="Disaster Management Office">Disaster Management Offices</option>
+            </select>
+          )}
         </div>
       </div>
 
-      {/* Loading / Error / Empty States */}
+      {/* Loading / Error */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: '3.5rem 0', color: 'var(--dc-text-secondary, #65706B)', fontFamily: 'var(--font-mono)' }}>
-          <div className="live-beacon-pulse" style={{ width: 22, height: 22, margin: '0 auto 1rem', background: 'var(--dc-forest, #263F35)' }} />
-          <span style={{ color: 'var(--dc-forest, #263F35)', fontSize: '0.82rem', letterSpacing: '0.1em', fontWeight: 700 }}>FETCHING SHELTER STATUS...</span>
+        <div className="dc-panel-card">
+          <div className="dc-panel-card-body" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
+            Loading directory records...
+          </div>
         </div>
       )}
 
-      {error && !loading && (
-        <div style={{ padding: '1rem', background: 'rgba(201, 75, 75, 0.1)', border: '1px solid #C94B4B', borderRadius: '10px', color: '#C94B4B', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}>
-          {error}
-        </div>
-      )}
+      {error && !loading && <div className="dc-honest-notice">{error}</div>}
 
-      {!loading && !error && filteredShelters.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--dc-text-secondary, #65706B)', background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
-          <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem', color: 'var(--dc-forest, #263F35)' }}>🛡️</div>
-          <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--dc-text, #1E2725)', fontFamily: 'var(--font-display)', letterSpacing: '0.04em' }}>NO ACTIVE INCIDENTS OR SHELTERS IN SECTOR</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)', marginTop: '0.35rem' }}>Network is currently clear in this area. Adjust filters or search radius.</div>
-        </div>
-      )}
-
-      {/* Spatial Shelter Facility Cards Grid */}
-      <div className="responsive-card-grid">
-        {filteredShelters.map((sh) => {
-          const occ = Number(sh.occupancy) || 0;
-          const cap = Number(sh.capacity) || 1;
-          const avail = Math.max(0, cap - occ);
-          const percent = Math.min(100, Math.round((occ / cap) * 100));
-
-          // SVG Ring calculation
-          const radius = 26;
-          const circumference = 2 * Math.PI * radius;
-          const strokeDashoffset = circumference - (percent / 100) * circumference;
-
-          return (
-            <div
-              key={sh._id}
-              className="spatial-panel spatial-panel-hoverable"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                padding: '1.35rem',
-                background: 'var(--dc-elevated, #FFFDF8)',
-                border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))',
-                borderRadius: '12px',
-                boxShadow: '0 2px 10px rgba(38, 63, 53, 0.04)',
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                  <span
-                    className="badge"
-                    style={{
-                      background: sh.status === 'Open' ? 'rgba(79, 128, 96, 0.15)' : 'rgba(201, 75, 75, 0.15)',
-                      color: sh.status === 'Open' ? '#4F8060' : '#C94B4B',
-                      border: `1px solid ${sh.status === 'Open' ? 'rgba(79, 128, 96, 0.3)' : 'rgba(201, 75, 75, 0.3)'}`,
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.64rem',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    {sh.status === 'Open' ? '● OPEN & ACTIVE' : '● FULL CAPACITY'}
-                  </span>
-
-                  {/* SVG Radial Occupancy Gauge */}
-                  <div className="occupancy-ring-wrap" style={{ width: 62, height: 62 }}>
-                    <svg width="62" height="62" style={{ transform: 'rotate(-90deg)' }}>
-                      <circle
-                        cx="31"
-                        cy="31"
-                        r={radius}
-                        stroke="rgba(73, 107, 90, 0.12)"
-                        strokeWidth="5"
-                        fill="transparent"
-                      />
-                      <circle
-                        cx="31"
-                        cy="31"
-                        r={radius}
-                        stroke={percent > 85 ? '#C94B4B' : percent > 50 ? '#C38A35' : '#4F8060'}
-                        strokeWidth="5"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={strokeDashoffset}
-                        strokeLinecap="round"
-                        fill="transparent"
-                        style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-                      />
-                    </svg>
-                    <div className="occupancy-ring-text" style={{ color: 'var(--dc-text, #1E2725)', fontFamily: 'var(--font-mono)' }}>
-                      {percent}%
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--dc-text, #1E2725)', marginBottom: '0.35rem', fontFamily: 'var(--font-display)' }}>
-                  {sh.name}
-                </div>
-
-                <div style={{ fontSize: '0.8rem', color: 'var(--dc-text-secondary, #65706B)', marginBottom: '0.85rem' }}>
-                  📍 {sh.address}
-                </div>
-
-                {/* Capacity Counter */}
-                <div
-                  style={{
-                    background: 'var(--dc-surface, #F8F5EE)',
-                    border: '1px solid var(--border-subtle, rgba(73, 107, 90, 0.12))',
-                    borderRadius: '8px',
-                    padding: '0.65rem 0.85rem',
-                    marginBottom: '0.85rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <div>
-                    <div className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.availableBeds', 'AVAILABLE BEDS')}</div>
-                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', color: avail > 0 ? 'var(--dc-forest, #263F35)' : '#C94B4B' }}>
-                      {avail} BEDS
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.occupancy', 'OCCUPANCY')}</div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', color: 'var(--dc-text, #1E2725)' }}>
-                      {occ} / {cap}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Amenities */}
-                {sh.facilities && sh.facilities.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '1rem' }}>
-                    {sh.facilities.map((fac, idx) => (
-                      <span
-                        key={idx}
-                        style={{
-                          fontSize: '0.7rem',
-                          fontFamily: 'var(--font-mono)',
-                          padding: '2px 7px',
-                          background: 'var(--dc-surface-2, #E7DECD)',
-                          border: '1px solid var(--border-subtle, rgba(73, 107, 90, 0.12))',
-                          borderRadius: '6px',
-                          color: 'var(--dc-forest, #263F35)',
-                        }}
-                      >
-                        ✓ {fac}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', borderTop: '1px solid var(--border-subtle, rgba(73, 107, 90, 0.12))', paddingTop: '0.85rem' }}>
-                <a
-                  href={sh.directionsUrl || (sh.latitude && sh.longitude ? `https://www.google.com/maps/dir/?api=1&destination=${sh.latitude},${sh.longitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sh.address || sh.name)}`)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary btn-sm"
-                  style={{ fontSize: '0.75rem', textDecoration: 'none' }}
-                >
-                  🗺️ Directions
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setSelectedShelter(sh)}
-                  className="btn btn-primary btn-sm"
-                  style={{ fontSize: '0.75rem' }}
-                >
-                  View Details
-                </button>
-              </div>
+      {/* TAB 1: SHELTERS GRID */}
+      {!loading && !error && activeTab === 'shelters' && (
+        filteredShelters.length === 0 ? (
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-body" style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
+              No shelters match your search or filter criteria.
             </div>
-          );
-        })}
-      </div>
+          </div>
+        ) : (
+          <div className="responsive-card-grid">
+            {filteredShelters.map((sh) => {
+              const occ = Number(sh.occupancy) || 0;
+              const cap = Number(sh.capacity) || 1;
+              const avail = Math.max(0, cap - occ);
+              const pct = Math.min(100, Math.round((occ / cap) * 100));
+              const isOpen = sh.status === 'Open' && avail > 0;
+              const dirUrl =
+                sh.directionsUrl ||
+                (sh.latitude && sh.longitude
+                  ? `https://www.google.com/maps/dir/?api=1&destination=${sh.latitude},${sh.longitude}`
+                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sh.address || sh.name)}`);
 
-      {/* Shelter Detail Modal Drawer */}
+              return (
+                <div key={sh._id} className="dc-panel-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div className="dc-panel-card-body">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+                      <span className={`badge ${isOpen ? 'badge-success' : 'badge-critical'}`}>
+                        {isOpen ? 'Open' : sh.status || 'Full'}
+                      </span>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
+                        {pct}% Occupied
+                      </span>
+                    </div>
+
+                    <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', fontWeight: 700, color: '#0F172A' }}>
+                      {sh.name}
+                    </h3>
+                    <div style={{ fontSize: '0.82rem', color: '#64748B', display: 'flex', alignItems: 'flex-start', gap: '6px', marginBottom: '12px' }}>
+                      <MapPin size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>{sh.address}</span>
+                    </div>
+
+                    {/* Linear Progress Meter */}
+                    <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                        <span style={{ color: avail > 0 ? '#0F766E' : '#DC2626' }}>{avail} beds available</span>
+                        <span style={{ color: '#475569' }}>{occ} / {cap}</span>
+                      </div>
+                      <div style={{ height: '6px', borderRadius: '999px', background: '#E2E8F0', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: '100%',
+                            background: pct >= 90 ? '#DC2626' : pct >= 70 ? '#B45309' : '#0F766E',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {sh.facilities && sh.facilities.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
+                        {sh.facilities.slice(0, 5).map((f, i) => (
+                          <span
+                            key={i}
+                            style={{
+                              fontSize: '0.72rem',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              background: '#F1F5F9',
+                              color: '#334155',
+                              border: '1px solid #E2E8F0',
+                            }}
+                          >
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', paddingTop: '10px', borderTop: '1px solid #E2E8F0' }}>
+                      <a href={`tel:${sh.phone || '112'}`} className="btn btn-outline btn-sm" title="Call shelter">
+                        <PhoneCall size={13} />
+                        <span>Call</span>
+                      </a>
+                      <a href={dirUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm" title="Open directions">
+                        <Navigation size={13} />
+                        <span>Route</span>
+                      </a>
+                      <button type="button" onClick={() => setSelectedShelter(sh)} className="btn btn-primary btn-sm">
+                        Details
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      )}
+
+      {/* TAB 2: HOSPITALS & ESSENTIAL SERVICES */}
+      {!loading && !error && activeTab === 'resources' && (
+        filteredResources.length === 0 ? (
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-body" style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
+              No essential emergency facilities match your current filter.
+            </div>
+          </div>
+        ) : (
+          <div className="responsive-card-grid">
+            {filteredResources.map((res) => {
+              const dirUrl =
+                res.latitude && res.longitude
+                  ? `https://www.google.com/maps/dir/?api=1&destination=${res.latitude},${res.longitude}`
+                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(res.address || res.name)}`;
+
+              return (
+                <div key={res._id} className="dc-panel-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div className="dc-panel-card-body">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+                      <span className="badge badge-info">{res.type}</span>
+                      <span className={`badge ${res.status === 'Operational' || res.status === 'Available' ? 'badge-success' : 'badge-warning'}`}>
+                        {res.status || 'Operational'}
+                      </span>
+                    </div>
+
+                    <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', fontWeight: 700, color: '#0F172A' }}>
+                      {res.name}
+                    </h3>
+                    <div style={{ fontSize: '0.82rem', color: '#64748B', display: 'flex', alignItems: 'flex-start', gap: '6px', marginBottom: '8px' }}>
+                      <MapPin size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>{res.address}</span>
+                    </div>
+                    {res.description && (
+                      <p style={{ fontSize: '0.82rem', color: '#475569', margin: '0 0 12px', lineHeight: 1.45 }}>
+                        {res.description}
+                      </p>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', paddingTop: '10px', borderTop: '1px solid #E2E8F0' }}>
+                      <a href={`tel:${res.phone || '112'}`} className="btn btn-outline btn-sm">
+                        <PhoneCall size={13} />
+                        <span>Call</span>
+                      </a>
+                      <a href={dirUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm">
+                        <Navigation size={13} />
+                        <span>Route</span>
+                      </a>
+                      <button type="button" onClick={() => setSelectedResource(res)} className="btn btn-primary btn-sm">
+                        Details
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      )}
+
+      {/* Detail Modals */}
       {selectedShelter && (
         <ShelterDetailModal
           isOpen={Boolean(selectedShelter)}
           shelter={selectedShelter}
           onClose={() => setSelectedShelter(null)}
+        />
+      )}
+
+      {selectedResource && (
+        <ResourceDetailModal
+          isOpen={Boolean(selectedResource)}
+          resource={selectedResource}
+          onClose={() => setSelectedResource(null)}
         />
       )}
     </div>

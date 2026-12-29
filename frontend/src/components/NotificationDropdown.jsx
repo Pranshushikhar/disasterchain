@@ -1,61 +1,37 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Bell, MapPin, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useTranslation } from '../i18n/i18n';
-import Icon from './Icons';
 import { fetchAlerts } from '../services/api';
 
 /**
- * Clean Notification Control with Count Badge and Emergency Intelligence Popover
+ * Notification bell dropdown showing genuine active emergency alerts from backend.
+ * Never fabricates alerts when backend returns 0 active bulletins.
  */
 const NotificationDropdown = () => {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(3);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const dropdownRef = useRef(null);
-
-  // Fallback realistic emergency alerts if offline or no backend alerts
-  const fallbackAlerts = [
-    {
-      id: 'fb-1',
-      title: t('weather.risk.cycloneAlert', 'Atmospheric Low-Pressure System Alert'),
-      severity: 'CRITICAL',
-      timeAgo: '12m ago',
-      location: 'Coastal Sector IV',
-    },
-    {
-      id: 'fb-2',
-      title: t('dashboard.heatWarning', 'Extreme Heat & Drought Advisory'),
-      severity: 'HIGH',
-      timeAgo: '35m ago',
-      location: 'Northern Inland Zone',
-    },
-    {
-      id: 'fb-3',
-      title: t('shelters.title', 'Emergency Relief Shelters Activated'),
-      severity: 'INFO',
-      timeAgo: '1h ago',
-      location: 'Metro Central District',
-    },
-  ];
 
   useEffect(() => {
     let isMounted = true;
     const loadAlerts = async () => {
       try {
         const data = await fetchAlerts({ activeOnly: 'true' });
-        if (isMounted && Array.isArray(data) && data.length > 0) {
-          setAlerts(data.slice(0, 5));
-          setUnreadCount(data.length);
-        } else if (isMounted) {
-          setAlerts(fallbackAlerts);
-          setUnreadCount(3);
+        if (isMounted) {
+          setAlerts(Array.isArray(data) ? data : []);
+          setLoadError(false);
         }
       } catch (err) {
         if (isMounted) {
-          setAlerts(fallbackAlerts);
-          setUnreadCount(3);
+          setAlerts([]);
+          setLoadError(true);
         }
+      } finally {
+        if (isMounted) setLoading(false);
       }
     };
     loadAlerts();
@@ -64,7 +40,6 @@ const NotificationDropdown = () => {
     };
   }, []);
 
-  // Close on outside click or Escape key
   useEffect(() => {
     if (!isOpen) return;
 
@@ -89,11 +64,11 @@ const NotificationDropdown = () => {
     };
   }, [isOpen]);
 
-  const displayedAlerts = alerts.length > 0 ? alerts : fallbackAlerts;
+  const unreadCount = alerts.length;
 
   const getSeverityBadgeClass = (severity = '') => {
     const s = String(severity).toUpperCase();
-    if (s === 'CRITICAL' || s === 'DANGER') return 'badge-severity-critical';
+    if (s === 'CRITICAL' || s === 'DANGER' || s === 'EMERGENCY') return 'badge-severity-critical';
     if (s === 'HIGH' || s === 'WARNING') return 'badge-severity-high';
     return 'badge-severity-info';
   };
@@ -110,7 +85,7 @@ const NotificationDropdown = () => {
         id="navbar-notifications-btn"
         title={t('nav.alerts', 'Emergency Notifications')}
       >
-        <Icon name="bell" size={18} color="currentColor" />
+        <Bell size={17} />
         {unreadCount > 0 && (
           <span className="nav-notification-counter" aria-label={`${unreadCount} notifications`}>
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -124,55 +99,76 @@ const NotificationDropdown = () => {
           role="menu"
           aria-label="Emergency Notifications"
         >
-          {/* Header */}
           <div className="popover-header">
             <div className="popover-title-row">
               <span className="popover-title">
-                {t('nav.alerts', 'EMERGENCY BROADCASTS')}
+                {t('nav.alerts', 'EMERGENCY ALERTS')}
               </span>
               <span className="popover-badge">
                 {unreadCount} {t('common.active', 'Active')}
               </span>
             </div>
             <div className="popover-subtitle">
-              Live intelligence feeds and priority broadcasts
+              {t('alerts.liveFeedSubtitle', 'Verified advisories and active civil bulletins')}
             </div>
           </div>
 
-          {/* List */}
           <div className="popover-list">
-            {displayedAlerts.map((alert, idx) => (
-              <Link
-                key={alert._id || alert.id || idx}
-                to="/alerts"
-                className="popover-item notification-item"
-                onClick={() => setIsOpen(false)}
-                role="menuitem"
-              >
-                <div className="notif-item-top">
-                  <span className={`notif-severity-dot ${getSeverityBadgeClass(alert.severity)}`} />
-                  <span className="notif-item-title">{alert.title}</span>
-                  <span className="notif-item-time">{alert.timeAgo || 'Recent'}</span>
-                </div>
-                {alert.location && (
-                  <div className="notif-item-location">
-                    <Icon name="map-pin" size={12} />
-                    <span>{alert.location}</span>
+            {loading ? (
+              <div style={{ padding: '16px', textAlign: 'center', fontSize: '0.8rem', color: '#64748B' }}>
+                {t('common.loading', 'Loading alerts...')}
+              </div>
+            ) : loadError ? (
+              <div style={{ padding: '16px', textAlign: 'center', fontSize: '0.8rem', color: '#B91C1C' }}>
+                Unable to reach alert service right now. Check connection or open Emergency Help.
+              </div>
+            ) : alerts.length === 0 ? (
+              <div style={{ padding: '18px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                <ShieldCheck size={20} color="#0F766E" />
+                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0F172A' }}>
+                  No Active Emergency Alerts
+                </span>
+                <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                  {t('alerts.noActiveAlerts', 'No active emergency bulletins recorded in backend registry.')}
+                </span>
+              </div>
+            ) : (
+              alerts.slice(0, 5).map((alert, idx) => (
+                <Link
+                  key={alert._id || alert.id || idx}
+                  to="/alerts"
+                  className="popover-item notification-item"
+                  onClick={() => setIsOpen(false)}
+                  role="menuitem"
+                >
+                  <div className="notif-item-top">
+                    <span className={`notif-severity-dot ${getSeverityBadgeClass(alert.severity)}`} />
+                    <span className="notif-item-title">{alert.title}</span>
+                    <span className="notif-item-time">
+                      {alert.createdAt
+                        ? new Date(alert.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        : 'Active'}
+                    </span>
                   </div>
-                )}
-              </Link>
-            ))}
+                  {alert.location && (
+                    <div className="notif-item-location">
+                      <MapPin size={12} />
+                      <span>{alert.location}</span>
+                    </div>
+                  )}
+                </Link>
+              ))
+            )}
           </div>
 
-          {/* Footer */}
           <div className="popover-footer">
             <Link
               to="/alerts"
               className="popover-footer-link"
               onClick={() => setIsOpen(false)}
             >
-              <span>{t('common.viewAll', 'View all crisis alerts')}</span>
-              <span aria-hidden="true">→</span>
+              <span>{t('common.viewAll', 'Open Emergency Directory & Alerts')}</span>
+              <ArrowRight size={13} aria-hidden="true" />
             </Link>
           </div>
         </div>

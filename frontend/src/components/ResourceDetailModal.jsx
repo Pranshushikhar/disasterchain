@@ -47,7 +47,7 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
                 {targetResource.status || 'Operational'}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.25 }}>
               {targetResource.name}
             </h2>
           </div>
@@ -60,7 +60,7 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
         {/* Description Box */}
         <div
           style={{
-            background: 'rgba(11, 18, 34, 0.9)',
+            background: '#F8FAFC',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '1.15rem',
@@ -76,7 +76,7 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
         {/* Location & Navigation */}
         <div
           style={{
-            background: 'rgba(15, 24, 44, 0.85)',
+            background: '#F8FAFC',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1.15rem',
@@ -89,7 +89,7 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
           }}
         >
           <div>
-            <div style={{ fontSize: '0.86rem', color: '#ffffff', fontWeight: 600 }}>
+            <div style={{ fontSize: '0.86rem', color: '#0F172A', fontWeight: 600 }}>
               {targetResource.address}
             </div>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '0.15rem' }}>
@@ -125,7 +125,7 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               {t('emergency.hotlines', 'DIRECT EMERGENCY LINE')}
             </div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#38bdf8' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0284C7' }}>
               {targetResource.phone}
             </div>
           </div>

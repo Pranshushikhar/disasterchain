@@ -170,7 +170,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
   const getVerificationBadge = (vStatus) => {
     switch (vStatus) {
       case 'Officially Verified':
-        return { bg: 'rgba(16, 185, 129, 0.2)', border: '#10b981', color: '#34d399', label: 'Officially Verified', icon: 'shield' };
+        return { bg: 'rgba(16, 185, 129, 0.2)', border: '#10b981', color: '#0F766E', label: 'Officially Verified', icon: 'shield' };
       case 'Community Corroborated':
         return { bg: 'rgba(168, 85, 247, 0.2)', border: '#a855f7', color: '#c084fc', label: 'Community Corroborated', icon: 'user' };
       case 'Under Verification':
@@ -182,7 +182,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
       case 'Duplicate / Merged':
         return { bg: 'rgba(100, 116, 139, 0.2)', border: '#64748b', color: '#94a3b8', label: 'Duplicate / Merged', icon: 'copy' };
       default:
-        return { bg: 'rgba(56, 189, 248, 0.15)', border: '#38bdf8', color: '#38bdf8', label: 'Report Received', icon: 'bell' };
+        return { bg: 'rgba(56, 189, 248, 0.15)', border: '#38bdf8', color: '#0284C7', label: 'Report Received', icon: 'bell' };
     }
   };
 
@@ -236,7 +236,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                 {t('common.status', 'STATUS')}: {currentStatus}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.3 }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
               {targetIncident.title}
             </h2>
           </div>
@@ -249,7 +249,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {/* AI Trust Assessment & Score Strip */}
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%)',
+            background: '#F8FAFC',
             border: '1px solid rgba(148, 163, 184, 0.18)',
             borderRadius: 'var(--radius-md)',
             padding: '1rem 1.25rem',
@@ -279,11 +279,11 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                   width: '44px',
                   height: '44px',
                   borderRadius: '50%',
-                  background: '#0f172a',
+                  background: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#ffffff',
+                  color: '#0F172A',
                   fontWeight: 800,
                   fontSize: '0.95rem',
                 }}
@@ -314,10 +314,10 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#34d399' }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0F766E' }}>
                 {witnessStats.confirmedCount || 0}
               </div>
-              <div style={{ fontSize: '0.68rem', color: '#a7f3d0' }}>Witness Confirmations</div>
+              <div style={{ fontSize: '0.68rem', color: '#0F766E' }}>Witness Confirmations</div>
             </div>
 
             <div
@@ -332,7 +332,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
               <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#f87171' }}>
                 {witnessStats.disputedCount || 0}
               </div>
-              <div style={{ fontSize: '0.68rem', color: '#fecaca' }}>Disputed Reports</div>
+              <div style={{ fontSize: '0.68rem', color: '#B91C1C' }}>Disputed Reports</div>
             </div>
           </div>
         </div>
@@ -348,10 +348,10 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
               marginBottom: '1.25rem',
               fontSize: '0.82rem',
               lineHeight: 1.5,
-              color: '#c7d2fe',
+              color: '#1E293B',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', fontWeight: 700, color: '#818cf8' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', fontWeight: 700, color: '#0F2942' }}>
               <Icon name="activity" size={14} color="#818cf8" />
               <span>AI Evidence Synthesis</span>
             </div>
@@ -363,12 +363,12 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
 
         {/* Category & Description */}
         <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '0.84rem', color: '#818cf8', fontWeight: 700, marginBottom: '0.4rem' }}>
+          <div style={{ fontSize: '0.84rem', color: '#0F2942', fontWeight: 700, marginBottom: '0.4rem' }}>
             {t('common.category', 'Category:')} {targetIncident.type}
           </div>
           <div
             style={{
-              background: 'rgba(11, 18, 34, 0.9)',
+              background: '#F8FAFC',
               border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-md)',
               padding: '1.15rem',
@@ -384,7 +384,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {/* Location & Navigation */}
         <div
           style={{
-            background: 'rgba(15, 24, 44, 0.85)',
+            background: '#F8FAFC',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1.15rem',
@@ -398,7 +398,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             <Icon name="map-pin" size={16} color="#818cf8" />
-            <span style={{ fontSize: '0.86rem', color: '#ffffff' }}>
+            <span style={{ fontSize: '0.86rem', color: '#0F172A' }}>
               <strong>{t('common.location', 'Location:')} </strong> {targetIncident.location}
             </span>
           </div>
@@ -425,13 +425,13 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
             fontSize: '0.8rem',
           }}
         >
-          <div style={{ background: 'rgba(15, 24, 44, 0.7)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ background: '#F8FAFC', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
             <span style={{ color: 'var(--text-muted)' }}>{t('incidents.reportedBy', 'Reported By:')} </span>
-            <strong style={{ color: '#ffffff' }}>{targetIncident.reporterName || 'Anonymous Student'}</strong>
+            <strong style={{ color: '#0F172A' }}>{targetIncident.reporterName || 'Anonymous Student'}</strong>
           </div>
-          <div style={{ background: 'rgba(15, 24, 44, 0.7)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ background: '#F8FAFC', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
             <span style={{ color: 'var(--text-muted)' }}>{t('incidents.submittedAt', 'Submitted:')} </span>
-            <strong style={{ color: '#ffffff' }}>
+            <strong style={{ color: '#0F172A' }}>
               {new Date(targetIncident.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
             </strong>
           </div>
@@ -450,7 +450,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '1.1rem' }}>👁️</span>
-              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#38bdf8', margin: 0 }}>
+              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0284C7', margin: 0 }}>
                 Nearby Civilian Witness Verification
               </h3>
             </div>
@@ -485,7 +485,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                 borderRadius: 'var(--radius-sm)',
                 padding: '0.75rem 1rem',
                 fontSize: '0.82rem',
-                color: '#34d399',
+                color: '#0F766E',
               }}
             >
               ✅ {witnessFeedback || 'Your witness response has been securely recorded. Thank you for keeping your community informed!'}
@@ -538,7 +538,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                     alt="Witness preview"
                     style={{ width: '60px', height: '40px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #38bdf8' }}
                   />
-                  <span style={{ fontSize: '0.75rem', color: '#38bdf8' }}>Supporting photograph attached</span>
+                  <span style={{ fontSize: '0.75rem', color: '#0284C7' }}>Supporting photograph attached</span>
                   <button
                     type="button"
                     onClick={() => setWitnessPhoto('')}
@@ -651,7 +651,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
               marginBottom: '1.25rem',
             }}
           >
-            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#a5b4fc', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0F2942', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
               🛡️ {t('admin.adminTitle', 'Responder / Admin Status Management')}
             </div>
 
@@ -670,7 +670,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
             </div>
 
             {updateMsg && (
-              <div style={{ fontSize: '0.78rem', color: '#34d399', marginTop: '0.5rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#0F766E', marginTop: '0.5rem' }}>
                 ✓ {updateMsg}
               </div>
             )}

@@ -545,7 +545,7 @@
     "emailVerifiedDesc": "Your DisasterChain identity is confirmed and active.",
     "emailVerifyFailed": "Verification Token Expired or Invalid",
     "passwordRules": "Security requirements: minimum 8 characters, uppercase, lowercase, number, and special symbol.",
-    "demoAccess": "Instant Evaluation Access:",
+    "demoAccess": "Demo Accounts (Evaluation Only):",
     "demoStudent": "Civilian Account",
     "demoAdmin": "System Administrator"
   },

@@ -9,30 +9,40 @@
 
 :root {
   /* ==========================================================================
-     DISASTERCHAIN — EARTH + PAPER + WEATHER + EMERGENCY DESIGN SYSTEM
-     Warm parchment base, deep forest contrast, sand, water, clay & emergency red.
+     DISASTERCHAIN — PROFESSIONAL EMERGENCY MANAGEMENT DESIGN SYSTEM
+     Light neutral canvas, Deep Navy navigation, Restrained Red SOS, Teal Safe.
      ========================================================================== */
-  --dc-bg: #F1EBDD;           /* Primary Background: Warm parchment / soft beige */
-  --dc-bg-2: #E7DECD;         /* Secondary Background */
-  --dc-surface: #F8F5EE;      /* Clean Surface */
-  --dc-surface-2: #EFE9DC;    /* Subtle Secondary Surface */
-  --dc-surface-3: #E6DECE;    /* Deeper Surface */
-  --dc-elevated: #FFFDF8;     /* Elevated Card Surface */
+  --dc-bg: #F4F6F9;           /* Primary Background: Clean light neutral */
+  --dc-bg-2: #E9EEF4;         /* Secondary Background */
+  --dc-surface: #F8FAFC;      /* Subtle Neutral Surface */
+  --dc-surface-2: #F1F5F9;    /* Secondary Surface */
+  --dc-surface-3: #E2E8F0;    /* Divider / Muted Surface */
+  --dc-elevated: #FFFFFF;     /* Clean Card Surface */
 
-  --dc-text: #1E2725;          /* Primary Text: Deep forest charcoal */
-  --dc-text-secondary: #65706B;/* Secondary Text: Slate earth */
-  --dc-text-muted: #8C938E;    /* Muted Text: Soft lichen */
+  --dc-text: #0F172A;         /* Primary Text: High-contrast slate */
+  --dc-text-secondary: #475569;/* Secondary Text */
+  --dc-text-muted: #64748B;   /* Muted Metadata Text */
 
-  --dc-earth-green: #496B5A;   /* Earth Green */
-  --dc-forest: #263F35;        /* Deep Forest */
-  --dc-clay: #B86F52;          /* Warm Clay */
-  --dc-sand: #D8B98A;          /* Sand */
-  --dc-water: #5D8990;         /* Water / Lake */
-  --dc-emergency: #C94B4B;     /* Emergency Red */
-  --dc-warning: #C38A35;       /* Warning Amber */
-  --dc-safe: #4F8060;          /* Safe Green */
+  /* Navigation Tokens (Deep Navy) */
+  --dc-nav-bg: #0F2942;
+  --dc-nav-surface: #173A5E;
+  --dc-nav-active: rgba(255, 255, 255, 0.14);
+  --dc-nav-border: rgba(255, 255, 255, 0.12);
+  --dc-nav-text: #F8FAFC;
+  --dc-nav-muted: #CBD5E1;
 
-  /* Legacy mappings mapped to cohesive warm palette */
+  --dc-earth-green: #0F766E;  /* Safe / Teal Accent */
+  --dc-forest: #0F2942;       /* Primary Navy Accent */
+  --dc-clay: #C2410C;         /* Secondary Alert Clay */
+  --dc-sand: #D97706;         /* Warm Amber */
+  --dc-water: #0284C7;        /* Informational Blue */
+  --dc-emergency: #DC2626;    /* Restrained Emergency Red */
+  --dc-emergency-red: #DC2626;/* Alias for critical SOS buttons */
+  --dc-warning: #B45309;      /* Accessible Warning Amber */
+  --dc-safe: #0F766E;         /* Verified / Safe Teal-Green */
+  --dc-verified: #15803D;     /* Verified Green */
+
+  /* Unified Surface Hierarchy */
   --bg-space: var(--dc-bg);
   --bg-dark: var(--dc-surface);
   --bg-card: var(--dc-elevated);
@@ -40,265 +50,131 @@
   --bg-primary: var(--dc-bg);
   --bg-secondary: var(--dc-bg-2);
   --bg-tertiary: var(--dc-surface);
-  --bg-input: #FFFDF8;
-  --bg-modal: var(--dc-surface);
+  --bg-input: #FFFFFF;
+  --bg-modal: #FFFFFF;
 
-  /* Surface Hierarchy */
   --bg-surface: var(--dc-surface);
   --bg-surface-elevated: var(--dc-elevated);
   --bg-surface-raised: var(--dc-surface-2);
   --surface-raised: var(--dc-surface-2);
   --surface-elevated: var(--dc-elevated);
-  --surface-highlight: #F3ECE0;
+  --surface-highlight: #EFF6FF;
 
-  --bg-panel: var(--dc-surface);
-  --bg-panel-hover: var(--dc-surface-2);
-  --bg-glass: rgba(248, 245, 238, 0.88);
-  --surface-glass: rgba(255, 253, 248, 0.92);
+  --bg-panel: #FFFFFF;
+  --bg-panel-hover: var(--dc-surface);
+  --bg-glass: #FFFFFF;
+  --surface-glass: #FFFFFF;
 
-  /* Tactile Paper Borders & Separators */
-  --border-subtle: rgba(30, 39, 37, 0.08);
-  --border-medium: rgba(30, 39, 37, 0.14);
-  --border-strong: rgba(73, 107, 90, 0.35);
-  --border-highlight: rgba(73, 107, 90, 0.25);
-  --border-blue: rgba(93, 137, 144, 0.35);
-  --border-red: rgba(201, 75, 75, 0.35);
-  --border-amber: rgba(195, 138, 53, 0.35);
-  --border-mint: rgba(79, 128, 96, 0.35);
+  /* Borders & Separators */
+  --border-subtle: #E2E8F0;
+  --border-medium: #CBD5E1;
+  --border-strong: #94A3B8;
+  --border-highlight: rgba(15, 41, 66, 0.3);
+  --border-blue: rgba(2, 132, 199, 0.35);
+  --border-red: rgba(220, 38, 38, 0.35);
+  --border-amber: rgba(180, 83, 9, 0.35);
+  --border-mint: rgba(15, 118, 110, 0.35);
 
-  /* Primary Brand Accent: Deep Forest / Earth Green */
+  /* Brand & Status Aliases */
   --primary: var(--dc-forest);
-  --primary-bright: var(--dc-earth-green);
+  --primary-bright: #1E3A5F;
   --accent: var(--dc-earth-green);
-  --accent-light: #5E8873;
+  --accent-light: #14B8A6;
   --cyan: var(--dc-water);
-  --cyan-dim: #4B6F75;
-  --cyan-glow: rgba(93, 137, 144, 0.15);
-  --cyan-bg: rgba(93, 137, 144, 0.08);
+  --cyan-dim: #0369A1;
+  --cyan-glow: none;
+  --cyan-bg: rgba(2, 132, 199, 0.08);
 
-  /* Secondary Accent: Water / Teal */
   --secondary: var(--dc-water);
   --info: var(--dc-water);
   --blue: var(--dc-water);
-  --blue-glow: rgba(93, 137, 144, 0.15);
-  --blue-bg: rgba(93, 137, 144, 0.08);
-  --violet: #72627A;
-  --violet-glow: rgba(114, 98, 122, 0.15);
-  --violet-bg: rgba(114, 98, 122, 0.08);
+  --blue-glow: none;
+  --blue-bg: rgba(2, 132, 199, 0.08);
+  --violet: #4338CA;
+  --violet-glow: none;
+  --violet-bg: rgba(67, 56, 202, 0.08);
 
-  /* Emergency Signals */
   --critical: var(--dc-emergency);
-  --critical-bright: #D85A5A;
+  --critical-bright: #B91C1C;
   --crimson: var(--dc-emergency);
-  --crimson-glow: rgba(201, 75, 75, 0.18);
-  --crimson-bg: rgba(201, 75, 75, 0.08);
+  --crimson-glow: none;
+  --crimson-bg: #FEF2F2;
 
-  /* Warning / Caution */
   --warning: var(--dc-warning);
   --amber: var(--dc-warning);
   --high: var(--dc-warning);
   --medium: var(--dc-warning);
-  --amber-glow: rgba(195, 138, 53, 0.18);
-  --amber-bg: rgba(195, 138, 53, 0.08);
+  --amber-glow: none;
+  --amber-bg: #FFFBEB;
 
-  /* Safe / Confirmed */
   --safe: var(--dc-safe);
-  --success: var(--dc-safe);
+  --success: var(--dc-verified);
   --mint: var(--dc-safe);
-  --mint-glow: rgba(79, 128, 96, 0.18);
-  --mint-bg: rgba(79, 128, 96, 0.08);
+  --mint-glow: none;
+  --mint-bg: #F0FDFA;
 
-  /* Terrain */
   --terrain: var(--dc-earth-green);
   --map-accent: var(--dc-clay);
 
-  /* Typography Scale */
-  --text-pure: #1E2725;
+  /* Typography */
+  --text-pure: #0F172A;
   --text-primary: var(--dc-text);
   --text-secondary: var(--dc-text-secondary);
   --text-muted: var(--dc-text-muted);
-  --text-dim: #7C8681;
+  --text-dim: #64748B;
 
-  /* Font Families: Modern Human Editorial */
-  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
-  --font-heading: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
-  --font-main: 'Plus Jakarta Sans', 'Inter', var(--font-i18n, inherit), -apple-system, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-main: 'Inter', 'Plus Jakarta Sans', var(--font-i18n, inherit), -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: var(--font-display);
-  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', SFMono-Regular, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Refined Curvature */
-  --radius-xs: 4px;
+  /* Consistent Spacing & Radii */
+  --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-full: 9999px;
 
-  /* Soft Natural Shadows */
-  --shadow-sm: 0 1px 3px rgba(30, 39, 37, 0.04), 0 1px 2px rgba(30, 39, 37, 0.02);
-  --shadow-md: 0 4px 16px -2px rgba(30, 39, 37, 0.06), 0 2px 6px -1px rgba(30, 39, 37, 0.03);
-  --shadow-lg: 0 12px 32px -4px rgba(30, 39, 37, 0.08), 0 4px 12px -2px rgba(30, 39, 37, 0.04);
-  --glow-cyan: 0 4px 16px rgba(93, 137, 144, 0.12);
-  --glow-blue: 0 4px 16px rgba(93, 137, 144, 0.12);
-  --glow-crimson: 0 4px 16px rgba(201, 75, 75, 0.14);
-  --glow-amber: 0 4px 16px rgba(195, 138, 53, 0.14);
-  --glow-orange: 0 4px 16px rgba(184, 111, 82, 0.14);
+  /* Subtle Crisp Shadows */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+  --glow-cyan: none;
+  --glow-blue: none;
+  --glow-crimson: none;
+  --glow-amber: none;
+  --glow-orange: none;
 
-  /* Universal Responsive Layout Tokens */
+  /* Responsive Layout Tokens */
   --page-padding-mobile: 16px;
   --page-padding-tablet: 24px;
   --page-padding-desktop: 32px;
-  --header-height-mobile: 58px;
-  --header-height-desktop: 68px;
-  --bottom-nav-height: 64px;
+  --header-height-mobile: 56px;
+  --header-height-desktop: 60px;
+  --bottom-nav-height: 62px;
+  --dc-sidebar-width: 248px;
 }
 
-/* ==========================================================================
-   DISASTERCHAIN — LIVING ENVIRONMENT THEME SYSTEM OVERRIDES
-   Smoothly transforms the atmospheric palette across Rain, Storm, Night,
-   Snow, Fog, and Calm Earth while preserving high contrast & legibility.
-   ========================================================================== */
-
-/* Universal Environmental Transition */
-html,
-body,
-.dc-app-layout,
-.dc-desktop-nav,
-.dc-mobile-header,
-.dc-mobile-bottom-nav,
-.dc-main-viewport,
-.dc-global-footer,
-.dc-card,
-.dc-panel,
-.dc-nav-tab,
-.dc-more-menu-panel {
-  transition: background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-              color 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* 1. RAIN ENVIRONMENT: Overcast slate, cool precipitation gloss */
-[data-environment="rain"] {
-  --dc-bg: #E1E6E7;
-  --dc-bg-2: #D5DBDC;
-  --dc-surface: #EAF0F1;
-  --dc-surface-2: #DFE6E8;
-  --dc-surface-3: #D4DCE0;
-  --dc-elevated: #F4F8F9;
-  --dc-text: #162426;
-  --dc-text-secondary: #52666B;
-  --dc-text-muted: #748A90;
-  --dc-earth-green: #3F6761;
-  --dc-forest: #203834;
-  --dc-water: #487A88;
-  --border-subtle: rgba(22, 36, 38, 0.08);
-  --border-medium: rgba(22, 36, 38, 0.15);
-  --border-strong: rgba(63, 103, 97, 0.35);
-}
-
-/* 2. STORM ENVIRONMENT: Severe atmospheric tempest (Warm parchment preserve) */
-[data-environment="storm"] {
-  --dc-bg: #EAE5D9;
-  --dc-bg-2: #DFDACD;
-  --dc-surface: #F4EFE6;
-  --dc-surface-2: #EAE5D9;
-  --dc-surface-3: #DFDACD;
-  --dc-elevated: #FAF7F0;
-  --dc-text: #1E2725;
-  --dc-text-secondary: #65706B;
-  --dc-text-muted: #8C938E;
-  --dc-earth-green: #496B5A;
-  --dc-forest: #263F35;
-  --dc-sand: #D8B98A;
-  --dc-water: #5D8990;
-  --border-subtle: rgba(30, 39, 37, 0.08);
-  --border-medium: rgba(30, 39, 37, 0.14);
-  --border-strong: rgba(73, 107, 90, 0.35);
-  --shadow-sm: 0 1px 3px rgba(30, 39, 37, 0.04);
-  --shadow-md: 0 4px 16px rgba(30, 39, 37, 0.06);
-  --shadow-lg: 0 12px 32px rgba(30, 39, 37, 0.08);
-}
-
-/* 3. NIGHT ENVIRONMENT: Deep nocturnal mission command (Warm parchment preserve) */
-[data-environment="night"] {
-  --dc-bg: #EAE5D9;
-  --dc-bg-2: #DFDACD;
-  --dc-surface: #F4EFE6;
-  --dc-surface-2: #EAE5D9;
-  --dc-surface-3: #DFDACD;
-  --dc-elevated: #FAF7F0;
-  --dc-text: #1E2725;
-  --dc-text-secondary: #65706B;
-  --dc-text-muted: #8C938E;
-  --dc-earth-green: #496B5A;
-  --dc-forest: #263F35;
-  --dc-sand: #D8B98A;
-  --dc-water: #5D8990;
-  --border-subtle: rgba(30, 39, 37, 0.08);
-  --border-medium: rgba(30, 39, 37, 0.14);
-  --border-strong: rgba(73, 107, 90, 0.35);
-  --shadow-sm: 0 1px 3px rgba(30, 39, 37, 0.04);
-  --shadow-md: 0 4px 16px rgba(30, 39, 37, 0.06);
-  --shadow-lg: 0 12px 32px rgba(30, 39, 37, 0.08);
-}
-
-/* 4. SNOW ENVIRONMENT: Frosted alpine crystalline overcast */
-[data-environment="snow"] {
-  --dc-bg: #E8EEF2;
-  --dc-bg-2: #DCE5EB;
-  --dc-surface: #F1F6F8;
-  --dc-surface-2: #E6EEF2;
-  --dc-surface-3: #DCE5EB;
-  --dc-elevated: #FAFCFE;
-  --dc-text: #18252E;
-  --dc-text-secondary: #546874;
-  --dc-text-muted: #798E9B;
-  --dc-earth-green: #446C6C;
-  --dc-forest: #233D3F;
-  --dc-water: #558C9B;
-  --border-subtle: rgba(24, 37, 46, 0.08);
-  --border-medium: rgba(24, 37, 46, 0.14);
-  --border-strong: rgba(68, 108, 108, 0.35);
-}
-
-/* 5. FOG ENVIRONMENT: Ethereal low-contrast rolling mist */
+/* Keep all environment presets clean and light with high readability */
+[data-environment="calm"],
+[data-environment="rain"],
+[data-environment="storm"],
+[data-environment="night"],
+[data-environment="snow"],
 [data-environment="fog"] {
-  --dc-bg: #E7E3D8;
-  --dc-bg-2: #DDD7CB;
-  --dc-surface: #F0EDE4;
-  --dc-surface-2: #E5E1D6;
-  --dc-surface-3: #DBD5C9;
-  --dc-elevated: #F9F7F1;
-  --dc-text: #212A28;
-  --dc-text-secondary: #66706C;
-  --dc-text-muted: #8A9490;
-  --dc-earth-green: #4E6E61;
-  --dc-forest: #2A413A;
-  --border-subtle: rgba(33, 42, 40, 0.07);
-  --border-medium: rgba(33, 42, 40, 0.13);
-  --border-strong: rgba(78, 110, 97, 0.35);
-}
-
-/* 6. CALM ENVIRONMENT (Earth & Paper Default) */
-[data-environment="calm"] {
-  --dc-bg: #F1EBDD;
-  --dc-bg-2: #E7DECD;
-  --dc-surface: #F8F5EE;
-  --dc-surface-2: #EFE9DC;
-  --dc-surface-3: #E6DECE;
-  --dc-elevated: #FFFDF8;
-  --dc-text: #1E2725;
-  --dc-text-secondary: #65706B;
-  --dc-text-muted: #8C938E;
-  --dc-earth-green: #496B5A;
-  --dc-forest: #263F35;
-  --dc-clay: #B86F52;
-  --dc-sand: #D8B98A;
-  --dc-water: #5D8990;
-  --dc-emergency: #C94B4B;
-  --dc-warning: #C38A35;
-  --dc-safe: #4F8060;
+  --dc-bg: #F4F6F9;
+  --dc-bg-2: #E9EEF4;
+  --dc-surface: #F8FAFC;
+  --dc-surface-2: #F1F5F9;
+  --dc-surface-3: #E2E8F0;
+  --dc-elevated: #FFFFFF;
+  --dc-text: #0F172A;
+  --dc-text-secondary: #475569;
+  --dc-text-muted: #64748B;
+  --dc-earth-green: #0F766E;
+  --dc-forest: #0F2942;
 }
 
 /* ==========================================================================
@@ -14777,3 +14653,757 @@ table.data-table tbody tr:hover {
   color: #FFFDF8 !important;
   border-color: var(--dc-forest, #263F35) !important;
 }
+
+/* ==========================================================================
+   DISASTERCHAIN 2026 — CLEAN CLINICAL EMERGENCY UI OVERRIDES
+   - Light background default (#F4F6F9) + crisp white surfaces (#FFFFFF)
+   - Deep Navy primary navigation (#0F2942)
+   - Readable OpenStreetMap daytime tiles (removes legacy dark inversion)
+   - Accessible dropdowns, restrained red alerts, teal/green safe states
+   - Reduced-motion preference enforcement
+   ========================================================================== */
+
+body {
+  background-color: var(--dc-bg) !important;
+  background-image: none !important;
+  color: var(--dc-text) !important;
+}
+
+.dc-app-layout {
+  background-color: var(--dc-bg) !important;
+  color: var(--dc-text) !important;
+}
+
+/* Standard crisp daytime Leaflet map tiles */
+.leaflet-tile {
+  filter: none !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1px solid #CBD5E1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Clean Panels without heavy glassmorphism or neon glows */
+.spatial-panel,
+.glass-card {
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: var(--shadow-sm) !important;
+  color: #0F172A;
+}
+
+.spatial-panel::before,
+.spatial-panel-critical::before {
+  display: none !important;
+}
+
+.spatial-panel-hoverable:hover,
+.glass-card-hoverable:hover {
+  border-color: #CBD5E1 !important;
+  box-shadow: var(--shadow-md) !important;
+  transform: translateY(-1px);
+}
+
+.telemetry-widget {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: var(--shadow-sm);
+}
+
+.telemetry-num,
+.telemetry-num.cyan,
+.telemetry-num.crimson,
+.telemetry-num.amber,
+.telemetry-num.mint {
+  text-shadow: none !important;
+}
+
+/* Badges with accessible light contrast */
+.badge-critical {
+  background: #FEF2F2 !important;
+  border-color: #FECACA !important;
+  color: #B91C1C !important;
+}
+.badge-critical .badge-dot {
+  box-shadow: none !important;
+  background: #DC2626 !important;
+}
+
+.badge-warning {
+  background: #FFFBEB !important;
+  border-color: #FDE68A !important;
+  color: #B45309 !important;
+}
+.badge-warning .badge-dot {
+  box-shadow: none !important;
+  background: #D97706 !important;
+}
+
+.badge-success {
+  background: #F0FDF4 !important;
+  border-color: #BBF7D0 !important;
+  color: #15803D !important;
+}
+.badge-success .badge-dot {
+  box-shadow: none !important;
+  background: #16A34A !important;
+}
+
+.badge-info {
+  background: #F0FDFA !important;
+  border-color: #99F6E4 !important;
+  color: #0F766E !important;
+}
+.badge-info .badge-dot {
+  box-shadow: none !important;
+  background: #0D9488 !important;
+}
+
+/* Accessible Buttons & Inputs */
+.btn-primary {
+  background-color: #0F2942 !important;
+  border-color: #0F2942 !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+.btn-primary:hover {
+  background-color: #173A5E !important;
+  border-color: #173A5E !important;
+  color: #FFFFFF !important;
+}
+
+.btn-emergency,
+.btn-danger {
+  background-color: #DC2626 !important;
+  border-color: #DC2626 !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+.btn-emergency:hover,
+.btn-danger:hover {
+  background-color: #B91C1C !important;
+  border-color: #B91C1C !important;
+}
+
+.btn-outline {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F2942 !important;
+}
+.btn-outline:hover {
+  background: #F1F5F9 !important;
+  border-color: #0F2942 !important;
+  color: #0F2942 !important;
+}
+
+.btn-secondary {
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+}
+.btn-secondary:hover {
+  background: #F1F5F9 !important;
+  border-color: #94A3B8 !important;
+  color: #0F172A !important;
+}
+
+.btn-ghost {
+  color: #475569 !important;
+}
+.btn-ghost:hover {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+}
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: #0F2942 !important;
+  box-shadow: 0 0 0 3px rgba(15, 41, 66, 0.12) !important;
+}
+
+/* Modal Containers */
+.modal-overlay,
+.dc-modal-overlay {
+  background: rgba(15, 23, 42, 0.55) !important;
+  backdrop-filter: blur(3px) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
+}
+.modal-content {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: var(--shadow-lg) !important;
+  color: #0F172A !important;
+}
+
+/* Popover Fixes (Readable on Light Surface) */
+.nav-popover {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: var(--shadow-lg) !important;
+  color: #0F172A !important;
+}
+.popover-header,
+.popover-footer,
+.popover-profile-header {
+  background: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+.popover-profile-name,
+.popover-title,
+.notif-item-title {
+  color: #0F172A !important;
+}
+.popover-profile-email,
+.popover-subtitle,
+.notif-item-location,
+.notif-item-time {
+  color: #64748B !important;
+}
+.popover-divider {
+  background: #E2E8F0 !important;
+}
+.popover-menu-item {
+  color: #334155 !important;
+}
+.popover-menu-item:hover,
+.popover-item:hover {
+  background: #F1F5F9 !important;
+  color: #0F2942 !important;
+}
+.popover-badge {
+  background: #F0FDFA !important;
+  border-color: #99F6E4 !important;
+  color: #0F766E !important;
+}
+.popover-footer-link {
+  color: #0F2942 !important;
+}
+
+/* Deep Navy Sidebar Navigation */
+.dc-sidebar {
+  background-color: var(--dc-nav-bg) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--dc-nav-text) !important;
+  box-shadow: none !important;
+}
+.dc-sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.dc-sidebar-brand-text .dc-brand-title,
+.dc-brand-title {
+  color: #FFFFFF !important;
+}
+.dc-brand-accent {
+  color: #5EEAD4 !important;
+}
+.dc-brand-earth-dot {
+  background-color: #14B8A6 !important;
+  box-shadow: none !important;
+}
+.dc-sidebar-brand-text .dc-brand-tag {
+  color: #94A3B8 !important;
+}
+.dc-sidebar-toggle-btn {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #E2E8F0 !important;
+}
+.dc-sidebar-toggle-btn:hover {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
+.dc-sidebar-section-title {
+  color: #94A3B8 !important;
+}
+.dc-sidebar-link {
+  color: #CBD5E1 !important;
+  font-weight: 500;
+}
+.dc-sidebar-link:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #FFFFFF !important;
+}
+.dc-sidebar-link.active {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+}
+.dc-sidebar-active-indicator {
+  background-color: #2DD4BF !important;
+}
+.dc-sidebar-admin-link {
+  color: #FDE68A !important;
+}
+.dc-sidebar-admin-link.active {
+  background-color: rgba(251, 191, 36, 0.16) !important;
+  color: #FFFFFF !important;
+}
+.dc-admin-badge {
+  background: rgba(251, 191, 36, 0.18) !important;
+  color: #FDE68A !important;
+  border: 1px solid rgba(251, 191, 36, 0.35) !important;
+}
+.dc-sidebar-footer {
+  background-color: #0B2136 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.dc-sidebar-sos-btn {
+  background-color: #DC2626 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+.dc-sidebar-sos-btn:hover {
+  background-color: #B91C1C !important;
+}
+.dc-sidebar-avatar {
+  background-color: #0F766E !important;
+  color: #FFFFFF !important;
+}
+.dc-sidebar-username {
+  color: #F8FAFC !important;
+}
+.dc-sidebar-signout-btn,
+.dc-sidebar-login-link {
+  color: #CBD5E1 !important;
+}
+.dc-sidebar-signout-btn:hover {
+  color: #FCA5A5 !important;
+}
+.dc-sidebar-login-link:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #FFFFFF !important;
+}
+
+/* Mobile Header & Drawer in Matching Deep Navy */
+.dc-mobile-header {
+  background-color: #0F2942 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+.dc-mobile-menu-btn {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
+.dc-mobile-sos-header-btn {
+  background-color: #DC2626 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+.dc-mobile-drawer {
+  background-color: #0F2942 !important;
+  color: #F8FAFC !important;
+}
+.dc-drawer-header,
+.dc-drawer-footer {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.dc-drawer-close-btn {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
+.dc-drawer-link {
+  color: #CBD5E1 !important;
+}
+.dc-drawer-link.active {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  color: #FFFFFF !important;
+}
+.dc-drawer-divider {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Mobile Bottom Nav Clean White */
+.dc-mobile-bottom-nav {
+  background-color: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top: 1px solid #E2E8F0 !important;
+}
+.dc-mobile-tab {
+  color: #64748B !important;
+}
+.dc-mobile-tab.active {
+  color: #0F2942 !important;
+  font-weight: 700 !important;
+}
+.dc-mobile-tab-indicator {
+  background-color: #0F2942 !important;
+}
+
+/* Desktop & Tablet Compact Top Application Header */
+.dc-top-header {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  height: 60px;
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .dc-top-header {
+    padding: 10px 16px;
+    height: auto;
+    min-height: 52px;
+    position: static;
+  }
+}
+
+.dc-top-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dc-top-header-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-top-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dc-header-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dc-header-pill-btn:hover {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.nav-action-icon-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.nav-action-icon-btn:hover {
+  background: #F1F5F9;
+  color: #0F2942;
+}
+.nav-notification-counter {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 8px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #0F172A;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nav-profile-btn:hover {
+  background: #F1F5F9;
+}
+.nav-avatar-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #0F2942;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  .dc-header-weather-pill,
+  .nav-profile-name,
+  .nav-chevron {
+    display: none;
+  }
+}
+
+/* Unified Page Container & Simplified Section Styles */
+.dc-page-shell {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 28px 56px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .dc-page-shell {
+    padding: 16px 16px 40px;
+  }
+}
+
+.dc-section-header-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.dc-section-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0 0 4px 0;
+  letter-spacing: -0.02em;
+}
+
+.dc-section-subtitle-text {
+  font-size: 0.88rem;
+  color: #475569;
+  margin: 0;
+}
+
+.dc-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dc-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dc-tab-pill:hover {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.dc-tab-pill.active {
+  background: #0F2942;
+  color: #FFFFFF;
+}
+
+.dc-kpi-row-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 1024px) {
+  .dc-kpi-row-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 540px) {
+  .dc-kpi-row-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+.dc-home-kpi-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dc-home-kpi-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: var(--shadow-md);
+}
+
+.dc-home-kpi-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dc-home-kpi-value {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.1;
+}
+
+.dc-home-kpi-meta {
+  font-size: 0.75rem;
+  color: #64748B;
+}
+
+.dc-home-main-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .dc-home-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dc-panel-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.dc-panel-card-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dc-panel-card-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dc-panel-card-body {
+  padding: 16px 18px;
+}
+
+.dc-honest-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+/* Remove distracting pulse animations where unnecessary & honor reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Floating WeatherGPT pill in deep navy + teal dot */
+.dc-weathergpt-floating-pill {
+  background-color: #0F2942 !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-md) !important;
+}
+.dc-assistant-pulse-dot {
+  box-shadow: none !important;
+}
+

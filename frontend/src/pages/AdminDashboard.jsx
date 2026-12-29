@@ -50,6 +50,8 @@ const AdminDashboard = () => {
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [confirmVerifyUser, setConfirmVerifyUser] = useState(null);
   const [verifyingUserId, setVerifyingUserId] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null); // { title, message, tone, confirmLabel, onConfirm }
+  const [confirmingAction, setConfirmingAction] = useState(false);
   const [userFilter, setUserFilter] = useState('all'); // 'all' | 'pending' | 'verified'
   const [blockchainStats, setBlockchainStats] = useState(null);
   const [blockchainSearch, setBlockchainSearch] = useState('');
@@ -171,8 +173,23 @@ const AdminDashboard = () => {
     loadAll();
   }, []);
 
-  // Update SOS status
-  const handleUpdateSosStatus = async (id, status) => {
+  const requestAdminConfirmation = ({ title, message, tone = 'navy', confirmLabel = 'Confirm Action', onConfirm }) => {
+    setConfirmAction({ title, message, tone, confirmLabel, onConfirm });
+  };
+
+  const executeConfirmedAction = async () => {
+    if (!confirmAction?.onConfirm) return;
+    setConfirmingAction(true);
+    try {
+      await confirmAction.onConfirm();
+    } finally {
+      setConfirmingAction(false);
+      setConfirmAction(null);
+    }
+  };
+
+  // Update SOS status (with admin confirmation)
+  const executeUpdateSosStatus = async (id, status) => {
     try {
       await updateSosStatus(id, status);
       setActionNotice(`SOS #${id} status updated to ${status}`);
@@ -183,8 +200,19 @@ const AdminDashboard = () => {
     setTimeout(() => setActionNotice(''), 3000);
   };
 
-  // Update Incident status
-  const handleUpdateIncidentStatus = async (id, status) => {
+  const handleUpdateSosStatus = (id, status, currentStatus) => {
+    if (status === currentStatus) return;
+    requestAdminConfirmation({
+      title: `Change SOS Request Status to "${status}"?`,
+      message: `Confirm updating SOS record #${String(id).slice(-6)} from "${currentStatus}" to "${status}".`,
+      tone: status === 'Resolved' ? 'teal' : status === 'Cancelled' ? 'red' : 'navy',
+      confirmLabel: `Set ${status}`,
+      onConfirm: () => executeUpdateSosStatus(id, status),
+    });
+  };
+
+  // Update Incident status (with admin confirmation)
+  const executeUpdateIncidentStatus = async (id, status) => {
     try {
       await updateIncidentStatus(id, status);
       setActionNotice(`Incident status updated to ${status}`);
@@ -195,8 +223,19 @@ const AdminDashboard = () => {
     setTimeout(() => setActionNotice(''), 3000);
   };
 
-  // Update User role
-  const handleUpdateRole = async (userId, role) => {
+  const handleUpdateIncidentStatus = (id, status, title, currentStatus) => {
+    if (status === currentStatus) return;
+    requestAdminConfirmation({
+      title: `Update Incident Status to "${status}"?`,
+      message: `Confirm updating "${title || 'Incident'}" from "${currentStatus}" to "${status}".`,
+      tone: status === 'Resolved' ? 'teal' : status === 'Rejected' ? 'red' : 'navy',
+      confirmLabel: `Set ${status}`,
+      onConfirm: () => executeUpdateIncidentStatus(id, status),
+    });
+  };
+
+  // Update User role (with admin confirmation)
+  const executeUpdateRole = async (userId, role) => {
     try {
       await updateUserRole(userId, role);
       setUsers((prev) => prev.map((u) => (u._id === userId ? { ...u, role } : u)));
@@ -205,6 +244,17 @@ const AdminDashboard = () => {
       setActionNotice('Failed to update user role on server.');
     }
     setTimeout(() => setActionNotice(''), 3000);
+  };
+
+  const handleUpdateRole = (userId, role, userName, currentRole) => {
+    if (role === currentRole) return;
+    requestAdminConfirmation({
+      title: `Change Account Role to "${role}"?`,
+      message: `Confirm updating access permissions for ${userName || 'this user'} from "${currentRole || 'citizen'}" to "${role}".`,
+      tone: role === 'admin' ? 'red' : 'navy',
+      confirmLabel: `Assign ${role}`,
+      onConfirm: () => executeUpdateRole(userId, role),
+    });
   };
 
   // Admin Manual User Verification
@@ -223,9 +273,8 @@ const AdminDashboard = () => {
     setTimeout(() => setActionNotice(''), 4000);
   };
 
-  // Create Alert
-  const handleCreateAlert = async (e) => {
-    e.preventDefault();
+  // Create Alert (with admin confirmation before broadcasting to public users)
+  const executeCreateAlert = async () => {
     try {
       const res = await createAlert(newAlert);
       if (res.data) {
@@ -237,6 +286,18 @@ const AdminDashboard = () => {
       setActionNotice('Failed to broadcast alert. Check server connection.');
     }
     setTimeout(() => setActionNotice(''), 3000);
+  };
+
+  const handleCreateAlert = (e) => {
+    e.preventDefault();
+    if (!newAlert.title?.trim() || !newAlert.message?.trim()) return;
+    requestAdminConfirmation({
+      title: `Broadcast ${newAlert.severity} Alert?`,
+      message: `Headline: "${newAlert.title}" (${newAlert.location || 'General area'}). This alert will appear on the public Home dashboard immediately.`,
+      tone: newAlert.severity === 'Critical' || newAlert.severity === 'Danger' ? 'red' : 'navy',
+      confirmLabel: 'Broadcast Alert',
+      onConfirm: executeCreateAlert,
+    });
   };
 
   // Create Shelter
@@ -275,7 +336,7 @@ const AdminDashboard = () => {
   };
 
   return (
-    <div className="dc-admin-portal-page">
+    <div className="dc-admin-portal-page dc-page-shell">
       <div className="page-header">
         <div>
           <div className="badge badge-blockchain" style={{ marginBottom: '0.4rem' }}>
@@ -295,16 +356,16 @@ const AdminDashboard = () => {
       {actionNotice && (
         <div
           style={{
-            background: 'rgba(16, 185, 129, 0.15)',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
-            color: '#34d399',
+            background: '#ECFDF5',
+            border: '1px solid #99F6E4',
+            color: '#0F766E',
             padding: '0.85rem 1.25rem',
             borderRadius: 'var(--radius-md)',
             marginBottom: '1.5rem',
             fontWeight: 700,
           }}
         >
-          ✅ {actionNotice}
+          {actionNotice}
         </div>
       )}
 
@@ -335,6 +396,7 @@ const AdminDashboard = () => {
           return (
             <button
               key={tab.id}
+              id={`dc-admin-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={`btn ${isTabActive ? 'btn-primary' : 'btn-ghost'}`}
               style={{
@@ -434,14 +496,14 @@ const AdminDashboard = () => {
             {/* SOS by Severity Breakdown */}
             <div className="glass-card">
               <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--dc-text, #1E2725)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Icon name="sos" size={18} color="#ff334b" />
+                <Icon name="sos" size={18} color="#DC2626" />
                 <span>SOS Requests by Severity Breakdown</span>
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 {['Critical', 'High', 'Medium', 'Low'].map((sev) => {
                   const count = sosList.filter((s) => s.severity === sev).length;
                   const pct = Math.round((count / (sosList.length || 1)) * 100);
-                  const color = sev === 'Critical' ? '#ff334b' : sev === 'High' ? '#f97316' : sev === 'Medium' ? '#f59e0b' : '#10b981';
+                  const color = sev === 'Critical' ? '#DC2626' : sev === 'High' ? '#EA580C' : sev === 'Medium' ? '#B45309' : '#0F766E';
 
                   return (
                     <div key={sev}>
@@ -461,7 +523,7 @@ const AdminDashboard = () => {
             {/* Shelter Occupancy Distribution */}
             <div className="glass-card">
               <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--dc-text, #1E2725)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Icon name="home" size={18} color="#10b981" />
+                <Icon name="home" size={18} color="#0F766E" />
                 <span>Shelter Occupancy Status</span>
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -471,10 +533,10 @@ const AdminDashboard = () => {
                     <div key={sh._id}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem' }}>
                         <span style={{ color: 'var(--dc-text, #1E2725)', fontWeight: 600 }}>{sh.name}</span>
-                        <strong style={{ color: pct >= 100 ? '#ff6b7e' : '#34d399' }}>{sh.occupancy} / {sh.capacity} ({pct}%)</strong>
+                        <strong style={{ color: pct >= 100 ? '#DC2626' : '#0F766E' }}>{sh.occupancy} / {sh.capacity} ({pct}%)</strong>
                       </div>
-                      <div style={{ width: '100%', height: '8px', background: 'var(--border-medium, rgba(30, 39, 37, 0.14))', borderRadius: '4px', overflow: 'hidden' }}>
-                        <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#ff334b' : 'linear-gradient(90deg, #10b981, #06b6d4)' }} />
+                      <div style={{ width: '100%', height: '8px', background: 'var(--border-medium, #CBD5E1)', borderRadius: '4px', overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#DC2626' : '#0F766E' }} />
                       </div>
                     </div>
                   );
@@ -522,7 +584,7 @@ const AdminDashboard = () => {
                       className="form-select"
                       style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem', width: 'auto' }}
                       value={sos.status}
-                      onChange={(e) => handleUpdateSosStatus(sos._id, e.target.value)}
+                      onChange={(e) => handleUpdateSosStatus(sos._id, e.target.value, sos.status)}
                     >
                       <option value="Pending">{t('common.statusPending', 'Pending')}</option>
                       <option value="Assigned">{t('admin.assigned', 'Assigned')}</option>
@@ -570,7 +632,7 @@ const AdminDashboard = () => {
                       className="form-select"
                       style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem', width: 'auto' }}
                       value={inc.status}
-                      onChange={(e) => handleUpdateIncidentStatus(inc._id, e.target.value)}
+                      onChange={(e) => handleUpdateIncidentStatus(inc._id, e.target.value, inc.title, inc.status)}
                     >
                       <option value="Pending">{t('common.statusPending', 'Pending')}</option>
                       <option value="Under Review">{t('incidents.underReview', 'Under Review')}</option>
@@ -587,10 +649,10 @@ const AdminDashboard = () => {
 
       {/* 4. SHELTER CREATOR & MANAGER */}
       {activeTab === 'shelters' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
           <div className="glass-card">
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--dc-text, #1E2725)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Icon name="home" size={18} color="#10b981" />
+              <Icon name="home" size={18} color="#0F766E" />
               <span>Register Emergency Shelter</span>
             </h3>
             <form onSubmit={handleCreateShelter}>
@@ -677,10 +739,10 @@ const AdminDashboard = () => {
 
       {/* 5. ALERT BROADCASTER */}
       {activeTab === 'alerts' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
           <div className="glass-card">
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--dc-text, #1E2725)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Icon name="bell" size={18} color="#ff334b" />
+              <Icon name="bell" size={18} color="#DC2626" />
               <span>{t('alerts.broadcastEmergencyAlert', 'Broadcast Emergency Alert')}</span>
             </h3>
             <form onSubmit={handleCreateAlert}>
@@ -704,10 +766,10 @@ const AdminDashboard = () => {
                     value={newAlert.severity}
                     onChange={(e) => setNewAlert({ ...newAlert, severity: e.target.value })}
                   >
-                    <option value="Critical">🔴 Critical (Red Banner)</option>
-                    <option value="Danger">🟠 Danger</option>
-                    <option value="Warning">🟡 Warning</option>
-                    <option value="Information">🔵 Information</option>
+                    <option value="Critical">Critical (Banner Priority)</option>
+                    <option value="Danger">Danger</option>
+                    <option value="Warning">Warning</option>
+                    <option value="Information">Information</option>
                   </select>
                 </div>
                 <div className="form-group">
@@ -775,7 +837,7 @@ const AdminDashboard = () => {
 
       {/* 6. DONATION & DISTRIBUTION LOGGING */}
       {activeTab === 'donations' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
           <div className="glass-card">
             <span className="badge badge-blockchain" style={{ marginBottom: '0.4rem' }}>
               ⛓️ MINT TO LEDGER
@@ -1238,14 +1300,15 @@ const AdminDashboard = () => {
                                 onClick={() => setConfirmVerifyUser(u)}
                                 className="btn btn-primary btn-sm"
                                 style={{
-                                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                                  borderColor: '#10b981',
+                                  background: '#0F766E',
+                                  borderColor: '#0F766E',
                                   padding: '0.35rem 0.85rem',
                                   fontSize: '0.78rem',
                                   fontWeight: 800,
+                                  color: '#FFFFFF',
                                 }}
                               >
-                                [ VERIFY ]
+                                Verify Account
                               </button>
                             </td>
                           </tr>
@@ -1306,7 +1369,7 @@ const AdminDashboard = () => {
                             className="form-select"
                             style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem', width: 'auto' }}
                             value={u.role || 'citizen'}
-                            onChange={(e) => handleUpdateRole(u._id, e.target.value)}
+                            onChange={(e) => handleUpdateRole(u._id, e.target.value, u.name || u.email, u.role)}
                           >
                             <option value="citizen">Citizen / Student</option>
                             <option value="volunteer">Volunteer</option>
@@ -1505,9 +1568,9 @@ const AdminDashboard = () => {
                                   borderRadius: '999px',
                                   fontSize: '0.75rem',
                                   fontWeight: 700,
-                                  background: 'rgba(56, 189, 248, 0.15)',
-                                  color: '#38bdf8',
-                                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                                  background: 'rgba(15, 118, 110, 0.1)',
+                                  color: '#0F766E',
+                                  border: '1px solid rgba(15, 118, 110, 0.3)',
                                 }}
                               >
                                 Code Active
@@ -1599,12 +1662,13 @@ const AdminDashboard = () => {
                                     padding: '0.45rem 0.85rem',
                                     fontSize: '0.78rem',
                                     minHeight: '36px',
-                                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                                    borderColor: '#10b981',
+                                    background: '#0F766E',
+                                    borderColor: '#0F766E',
+                                    color: '#FFFFFF',
                                   }}
                                   title="Approve recovery and generate one-time 15-minute code"
                                 >
-                                  {approvingRecoveryId === req._id ? 'Approving...' : '✓ Approve'}
+                                  {approvingRecoveryId === req._id ? 'Approving...' : 'Approve'}
                                 </button>
                                 <button
                                   type="button"
@@ -1726,7 +1790,7 @@ const AdminDashboard = () => {
                   fontSize: '1.85rem',
                   fontWeight: 900,
                   letterSpacing: '0.12em',
-                  color: '#38bdf8',
+                  color: '#0F2942',
                   userSelect: 'all',
                   padding: '0.5rem 0',
                 }}
@@ -2092,6 +2156,65 @@ const AdminDashboard = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 12. ADMIN ACTION CONFIRMATION DIALOG */}
+      {confirmAction && (
+        <div
+          className="modal-overlay"
+          onClick={() => !confirmingAction && setConfirmAction(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dc-admin-confirm-title"
+        >
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '460px' }}>
+            <div className="modal-header">
+              <h2 id="dc-admin-confirm-title" className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Icon
+                  name={confirmAction.tone === 'red' ? 'alert' : 'shield'}
+                  size={20}
+                  color={confirmAction.tone === 'red' ? '#DC2626' : confirmAction.tone === 'teal' ? '#0F766E' : '#0F2942'}
+                />
+                <span>{confirmAction.title}</span>
+              </h2>
+              <button
+                type="button"
+                className="modal-close"
+                disabled={confirmingAction}
+                onClick={() => setConfirmAction(null)}
+                aria-label="Close confirmation dialog"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+            <p style={{ fontSize: '0.88rem', lineHeight: 1.55, color: 'var(--dc-text-secondary)', marginBottom: '1.25rem' }}>
+              {confirmAction.message}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={confirmingAction}
+                onClick={() => setConfirmAction(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={confirmingAction}
+                onClick={executeConfirmedAction}
+                style={{
+                  backgroundColor:
+                    confirmAction.tone === 'red' ? '#DC2626' : confirmAction.tone === 'teal' ? '#0F766E' : '#0F2942',
+                  color: '#FFFFFF',
+                }}
+              >
+                {confirmingAction ? 'Processing...' : confirmAction.confirmLabel || 'Confirm'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,16 +1,27 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   MapPin,
   RefreshCw,
   ArrowRight,
   ShieldCheck,
-  PlusCircle,
-  Home,
+  AlertTriangle,
+  Building2,
+  Bell,
+  PhoneCall,
   Radio,
+  PlusCircle,
+  CloudRain,
+  Navigation,
+  Activity,
 } from 'lucide-react';
-import { fetchShelters, fetchAlerts } from '../services/api';
+import {
+  fetchSosRequests,
+  fetchShelters,
+  fetchAlerts,
+  fetchIncidents,
+  fetchResources,
+} from '../services/api';
 import { fetchCompleteWeather } from '../services/weatherApi';
 import { useDCLocation } from '../context/LocationContext';
 import { useAuth } from '../context/AuthContext';
@@ -19,76 +30,66 @@ import { translateWeatherConditionText } from '../utils/weatherUtils';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 
-// Helper to dynamically re-center Leaflet map when coordinates change
 function MapRecenter({ center }) {
   const map = useMap();
   useEffect(() => {
-    if (center && center[0] && center[1]) {
+    if (center && center[0] != null && center[1] != null) {
       map.setView(center, map.getZoom());
     }
   }, [center, map]);
   return null;
 }
 
-// Custom Leaflet Pin Icons
-const createUserPinIcon = () =>
+const createPinIcon = (color, size = 20) =>
   L.divIcon({
-    className: 'dc-map-pin-user-wrap',
-    html: `<div class="dc-map-user-pin" title="Your Active Location">
-      <div class="dc-user-pulse"></div>
-      <div class="dc-user-dot"></div>
-    </div>`,
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
+    className: 'dc-clean-leaflet-pin',
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #FFFFFF;box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
   });
 
-const createShelterPinIcon = () =>
-  L.divIcon({
-    className: 'dc-map-pin-shelter-wrap',
-    html: `<div class="dc-map-shelter-pin" title="Verified Relief Shelter">
-      <span style="font-size:12px; line-height:1;">🏠</span>
-    </div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-  });
+const userPinIcon = createPinIcon('#0F2942', 18);
+const shelterPinIcon = createPinIcon('#0F766E', 18);
+const incidentPinIcon = createPinIcon('#DC2626', 16);
 
 export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { user } = useAuth();
-
-  // Centralized unified location state & controls
   const {
     coords,
     locationName,
     city,
-    isGpsLocked,
     isLocating,
     requestGpsLocation,
     openCitySelector,
   } = useDCLocation();
 
-  // Weather & Conditions state
+  // Operational data states from backend APIs
+  const [sosRequests, setSosRequests] = useState([]);
+  const [shelters, setShelters] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [incidents, setIncidents] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [apiStatus, setApiStatus] = useState({
+    sosOk: true,
+    sheltersOk: true,
+    alertsOk: true,
+    incidentsOk: true,
+  });
+
+  // Live weather state
   const [weatherData, setWeatherData] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
-
-  // Operational intelligence (Alerts & Shelters)
-  const [alerts, setAlerts] = useState([]);
-  const [shelters, setShelters] = useState([]);
   const weatherReqIdRef = useRef(0);
-
-  // Clock state to automatically update greeting when the time period transitions
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentHour(new Date().getHours());
-    }, 60000);
+    const timer = setInterval(() => setCurrentHour(new Date().getHours()), 60000);
     return () => clearInterval(timer);
   }, []);
 
-  // Time-based greeting using authenticated user's name (e.g. "Good morning, Rahul." or "Good afternoon.")
-  // Never uses location or city in greeting; location remains separate in the location pill
   const greetingText = useMemo(() => {
     const salutation =
       currentHour < 12
@@ -99,47 +100,34 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
 
     const rawName = user?.name || user?.username || '';
     const cleanName = typeof rawName === 'string' ? rawName.trim().split(' ')[0] : '';
-
-    if (cleanName) {
-      return `${salutation}, ${cleanName}.`;
-    }
-
-    // Unauthenticated or name unavailable: display salutation alone without location or placeholder
-    return `${salutation}.`;
+    return cleanName ? `${salutation}, ${cleanName}.` : `${salutation}.`;
   }, [currentHour, user, t]);
 
-  // Fetch real atmospheric telemetry from Open-Meteo for active coordinates
-  useEffect(() => {
-    if (!coords || coords.lat == null || coords.lon == null) return;
-    const currentReqId = ++weatherReqIdRef.current;
-    setWeatherLoading(true);
-
-    fetchCompleteWeather(coords.lat, coords.lon)
-      .then((data) => {
-        // Discard stale responses if user switched location rapidly
-        if (currentReqId !== weatherReqIdRef.current) return;
-        setWeatherData(data);
-        setWeatherLoading(false);
-      })
-      .catch((err) => {
-        if (currentReqId !== weatherReqIdRef.current) return;
-        console.warn('Weather fetch error:', err);
-        setWeatherLoading(false);
-      });
-  }, [coords.lat, coords.lon, refreshKey]);
-
-  // Fetch verified alerts and relief shelters
+  // Fetch genuine operational feeds
   useEffect(() => {
     let isMounted = true;
+    setDataLoading(true);
 
-    Promise.allSettled([fetchAlerts(), fetchShelters()]).then(([alertsRes, sheltersRes]) => {
+    Promise.allSettled([
+      fetchSosRequests(),
+      fetchShelters(),
+      fetchAlerts(),
+      fetchIncidents(),
+      fetchResources(),
+    ]).then(([sosRes, shelterRes, alertRes, incRes, resRes]) => {
       if (!isMounted) return;
-      if (alertsRes.status === 'fulfilled' && alertsRes.value) {
-        setAlerts(alertsRes.value);
-      }
-      if (sheltersRes.status === 'fulfilled' && sheltersRes.value) {
-        setShelters(sheltersRes.value);
-      }
+      setSosRequests(sosRes.status === 'fulfilled' && Array.isArray(sosRes.value) ? sosRes.value : []);
+      setShelters(shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value) ? shelterRes.value : []);
+      setAlerts(alertRes.status === 'fulfilled' && Array.isArray(alertRes.value) ? alertRes.value : []);
+      setIncidents(incRes.status === 'fulfilled' && Array.isArray(incRes.value) ? incRes.value : []);
+      setResources(resRes.status === 'fulfilled' && Array.isArray(resRes.value) ? resRes.value : []);
+      setApiStatus({
+        sosOk: sosRes.status === 'fulfilled',
+        sheltersOk: shelterRes.status === 'fulfilled',
+        alertsOk: alertRes.status === 'fulfilled',
+        incidentsOk: incRes.status === 'fulfilled',
+      });
+      setDataLoading(false);
     });
 
     return () => {
@@ -147,331 +135,673 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
     };
   }, [refreshKey]);
 
-  // Strict regional advisory verification: only display warnings confirmed to apply to selected location
+  // Fetch live weather from Open-Meteo / backend
+  useEffect(() => {
+    if (!coords || coords.lat == null || coords.lon == null) return;
+    const reqId = ++weatherReqIdRef.current;
+    setWeatherLoading(true);
+
+    fetchCompleteWeather(coords.lat, coords.lon)
+      .then((data) => {
+        if (reqId !== weatherReqIdRef.current) return;
+        setWeatherData(data);
+        setWeatherLoading(false);
+      })
+      .catch(() => {
+        if (reqId !== weatherReqIdRef.current) return;
+        setWeatherLoading(false);
+      });
+  }, [coords?.lat, coords?.lon, refreshKey]);
+
+  // Active alerts & relevant local alert
+  const activeAlerts = useMemo(
+    () => alerts.filter((a) => a && a.status !== 'resolved' && a.status !== 'Expired'),
+    [alerts]
+  );
+
   const primaryAlert = useMemo(() => {
-    if (!alerts || alerts.length === 0) return null;
+    if (activeAlerts.length === 0) return null;
     const activeCityLower = (city || '').toLowerCase().trim();
-    const activeStateLower = (locationName || '').toLowerCase();
+    const activeLocLower = (locationName || '').toLowerCase();
 
-    const localAlerts = alerts.filter((a) => {
-      if (!a) return false;
-      const alertLoc = (a.location || a.target || a.area || '').toLowerCase();
-      const alertTitle = (a.title || '').toLowerCase();
-      const alertDesc = (a.description || a.message || '').toLowerCase();
-
-      // Nationwide or pan-India advisories apply everywhere
-      const isNationwide =
-        alertLoc.includes('national') ||
-        alertLoc.includes('pan-india') ||
-        alertLoc.includes('all india') ||
-        alertLoc.includes('nationwide');
-      if (isNationwide) return true;
-
-      // Active city match
-      if (activeCityLower && (alertLoc.includes(activeCityLower) || alertTitle.includes(activeCityLower) || alertDesc.includes(activeCityLower))) {
+    const matched = activeAlerts.filter((a) => {
+      const loc = (a.location || a.target || a.area || '').toLowerCase();
+      const title = (a.title || '').toLowerCase();
+      const msg = (a.message || a.description || '').toLowerCase();
+      const isGlobal =
+        !loc ||
+        loc.includes('national') ||
+        loc.includes('all') ||
+        loc.includes('campus');
+      if (isGlobal) return true;
+      if (activeCityLower && (loc.includes(activeCityLower) || title.includes(activeCityLower) || msg.includes(activeCityLower))) {
         return true;
       }
-
-      // State-level match
-      if (activeStateLower.includes('punjab') && alertLoc.includes('punjab')) return true;
-      if (activeStateLower.includes('maharashtra') && alertLoc.includes('maharashtra')) return true;
-      if (activeStateLower.includes('delhi') && alertLoc.includes('delhi')) return true;
-      if (activeStateLower.includes('karnataka') && alertLoc.includes('karnataka')) return true;
-      if (activeStateLower.includes('tamil nadu') && alertLoc.includes('tamil nadu')) return true;
-      if (activeStateLower.includes('bengal') && alertLoc.includes('bengal')) return true;
-
+      if (activeLocLower && activeLocLower.split(',')[0] && loc.includes(activeLocLower.split(',')[0].trim())) {
+        return true;
+      }
       return false;
     });
 
-    if (localAlerts.length === 0) return null;
-
-    const warning = localAlerts.find(
-      (a) => a.severity === 'Warning' || a.severity === 'Critical' || a.priority === 'High'
+    const pool = matched.length > 0 ? matched : activeAlerts;
+    return (
+      pool.find((a) => ['critical', 'danger', 'emergency', 'warning'].includes((a.severity || '').toLowerCase())) ||
+      pool[0]
     );
-    return warning || localAlerts[0];
-  }, [alerts, city, locationName]);
+  }, [activeAlerts, city, locationName]);
 
-  // Current temperature and weather condition
-  const currentTemp = weatherData?.current?.temp ?? 25;
-  const currentCondition = weatherData?.current?.conditionText || 'Partly Cloudy';
-  const feelsLike = weatherData?.current?.feelsLike != null ? Math.round(weatherData.current.feelsLike) : Math.round(currentTemp + 1);
+  // Real computed KPI metrics
+  const activeSosCount = useMemo(
+    () => sosRequests.filter((s) => s.status !== 'Resolved' && s.status !== 'Cancelled').length,
+    [sosRequests]
+  );
+  const openShelters = useMemo(
+    () => shelters.filter((s) => s.status === 'Open' && (Number(s.capacity) || 0) - (Number(s.occupancy) || 0) > 0),
+    [shelters]
+  );
+  const totalOpenBeds = useMemo(
+    () => shelters.reduce((acc, s) => acc + Math.max(0, (Number(s.capacity) || 0) - (Number(s.occupancy) || 0)), 0),
+    [shelters]
+  );
+  const verifiedIncidentsCount = useMemo(
+    () =>
+      incidents.filter(
+        (i) => i.verificationStatus === 'Officially Verified' || i.verificationStatus === 'Community Corroborated' || i.status === 'Resolved'
+      ).length,
+    [incidents]
+  );
 
-  // Overall simple risk status
-  const riskStatus = useMemo(() => {
-    if (primaryAlert && (primaryAlert.severity === 'Critical' || primaryAlert.severity === 'Warning')) {
-      return {
-        label: t('weather.risk.advisoryConditions', 'Advisory Active'),
-        className: 'elevated',
-        summary: t('weather.moderateRiskDesc', 'Official weather advisory active in your regional corridor.'),
-      };
-    }
-    return {
-      label: t('weather.stableTitle', 'Normal Perimeter'),
-      className: 'normal',
-      summary: t('weather.noHazards', 'Atmospheric telemetry is calm. Perimeter conditions standard.'),
-    };
-  }, [primaryAlert, t]);
+  const curWeather = weatherData?.current || null;
+  const currentTemp = curWeather?.temperature_2m ?? curWeather?.temperature ?? curWeather?.temp ?? null;
+  const currentCondition = weatherData?.conditionText || curWeather?.conditionText || curWeather?.weather_code_text || null;
+  const feelsLike = curWeather?.apparent_temperature ?? curWeather?.apparentTemperature ?? curWeather?.feelsLike ?? null;
 
   return (
-    <div className="dc-home-clean-page">
-      <div className="dc-home-clean-container">
-        {/* ===================================================================
-            SECTION A & B: LOCATION GREETING & EDITORIAL HEADING
-            =================================================================== */}
-        <header id="dc-home-header" className="dc-home-header dc-home-clean-header">
-          {/* Small Location Greeting */}
-          <div className="dc-home-greeting-bar">
-            <span className="dc-home-greeting-text">{greetingText}</span>
-            <div
-              className="dc-home-location-pill"
+    <div className="dc-page-shell" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* 1. COMPACT WELCOME HEADER & IMMEDIATE EMERGENCY ACTIONS (Above the Fold on Mobile & Desktop) */}
+      <section className="dc-section-header-card" id="dc-home-header">
+        <div style={{ flex: '1 1 320px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569' }}>
+              {greetingText}
+            </span>
+            <button
+              type="button"
               onClick={openCitySelector}
-              style={{ cursor: 'pointer' }}
-              title={t('common.selectLocation', 'Click to change location')}
+              className="dc-header-pill-btn"
+              style={{ padding: '3px 9px', fontSize: '0.76rem' }}
+              title={t('common.selectLocation', 'Change sector / city')}
             >
-              <MapPin size={13} className="dc-location-icon" />
-              <span>{locationName}</span>
-              <button
-                type="button"
+              <MapPin size={12} color="#0F2942" />
+              <span>{locationName || 'Select Location'}</span>
+              <span
+                role="button"
+                tabIndex={0}
                 onClick={(e) => {
                   e.stopPropagation();
                   requestGpsLocation();
                 }}
-                disabled={isLocating}
-                className="dc-detect-gps-icon-btn"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                    requestGpsLocation();
+                  }
+                }}
                 title={t('common.useDeviceLocation', 'Detect live GPS location')}
+                style={{ display: 'inline-flex', marginLeft: '2px', cursor: 'pointer' }}
               >
                 <RefreshCw size={11} className={isLocating ? 'dc-spin' : ''} />
-              </button>
-            </div>
-          </div>
-
-          {/* Main Editorial Heading */}
-          <h1 className="dc-home-editorial-title">
-            {t('home.heroTitle', 'Stay informed. Stay safe.')}
-          </h1>
-          <p className="dc-home-editorial-sub">
-            {t('home.heroSubtitle', 'Earth intelligence, localized conditions, and emergency coordination for your sector.')}
-          </p>
-        </header>
-
-        {/* ===================================================================
-            SECTION C: ONE ELEGANT WEATHER & CONDITIONS SECTION
-            =================================================================== */}
-        <section
-          className="dc-home-clean-card dc-whats-happening-card dc-home-weather-card"
-          aria-label="Current Weather and Conditions"
-        >
-          <div className="dc-clean-card-body">
-            <div className="dc-weather-main-row">
-              {/* Temperature & Condition */}
-              <div className="dc-weather-temp-block">
-                <span className="dc-clean-temp-value">{Math.round(currentTemp)}°</span>
-                <div className="dc-clean-condition-meta">
-                  <span className="dc-clean-condition-text">{translateWeatherConditionText(currentCondition, t)}</span>
-                  <span className="dc-clean-feels-like">
-                    {t('weather.feelsLike', 'Feels like')} {feelsLike}°C
-                  </span>
-                </div>
-              </div>
-
-              {/* Simple Risk Status Indicator */}
-              <div className="dc-clean-risk-block">
-                <div className={`dc-clean-risk-pill ${riskStatus.className}`}>
-                  <span className="dc-risk-dot" />
-                  <span>{riskStatus.label}</span>
-                </div>
-                <span className="dc-clean-risk-summary">{riskStatus.summary}</span>
-              </div>
-            </div>
-
-            {/* Weather Action Link to Full Weather Tab */}
-            <div className="dc-clean-card-footer">
-              <button
-                type="button"
-                onClick={() => navigate('/weather')}
-                className="dc-clean-link-btn"
-              >
-                <span>{t('home.viewWeather', 'View complete weather forecast & telemetry')}</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* ===================================================================
-            SECTION D: ONE IMPORTANT ALERT SECTION
-            =================================================================== */}
-        {primaryAlert ? (
-          <section
-            className="dc-home-clean-card dc-home-alert-card"
-            aria-label="Verified Weather Advisory"
-          >
-            <div className="dc-clean-card-body">
-              <div className="dc-alert-header-row">
-                <div className="dc-alert-badge-group">
-                  <span className="dc-alert-priority-tag">
-                    {primaryAlert.priority || primaryAlert.severity || t('alerts.notice', 'Notice')} {t('alerts.priority', 'Priority')}
-                  </span>
-                  {primaryAlert.target && (
-                    <span className="dc-alert-target-tag">{t('alerts.target', 'Target')}: {primaryAlert.target}</span>
-                  )}
-                </div>
-                <span className="dc-alert-source-tag">{t('alerts.officialWatch', 'Official Civil Watch')}</span>
-              </div>
-
-              <h2 className="dc-alert-title">{primaryAlert.title}</h2>
-              <p className="dc-alert-desc">
-                {primaryAlert.description ||
-                  t('alerts.standardDirective', 'Official advisory issued for your administrative corridor. Monitor surroundings and adhere to safety directives.')}
-              </p>
-
-              <div className="dc-alert-footer-row">
-                <button
-                  type="button"
-                  onClick={() => navigate('/weather')}
-                  className="dc-alert-action-btn"
-                >
-                  <span>{t('alerts.viewDetails', 'View Advisory Details')}</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : (
-          <div className="dc-clean-calm-banner">
-            <ShieldCheck size={16} className="dc-calm-icon" />
-            <span>{t('alerts.noActiveAlerts', 'All regional systems normal. No active emergency bulletins for your perimeter.')}</span>
-          </div>
-        )}
-
-        {/* ===================================================================
-            SECTION E: ONE REGIONAL MAP PREVIEW
-            =================================================================== */}
-        <section
-          className="dc-home-clean-card dc-map-preview-wrap dc-home-map-card"
-          aria-label="Regional Map Preview"
-        >
-          <div className="dc-map-preview-header">
-            <div className="dc-map-header-left">
-              <h2 className="dc-map-preview-title">{t('map.regionalMap', 'Regional Map Preview')}</h2>
-              <span className="dc-map-preview-sub">
-                {coords.lat.toFixed(4)}°N, {coords.lon.toFixed(4)}°E · {t('map.liveGisOverview', 'Live GIS overview')}
               </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/map')}
-              className="dc-open-full-map-btn"
-              title="Open full interactive map"
-            >
-              <span>{t('common.openFullMap', 'Open Full Map')}</span>
-              <ArrowRight size={14} />
             </button>
           </div>
+          <h1 className="dc-section-title" style={{ fontSize: '1.65rem' }}>
+            {t('home.heroTitle', 'Disaster Response & Coordination')}
+          </h1>
+          <p className="dc-section-subtitle-text">
+            {t('home.heroSubtitle', 'Live incident alerts, verified shelter capacity, emergency contacts, and relief supply tracking.')}
+          </p>
+        </div>
 
-          <div className="dc-map-preview-leaflet-box">
-            <MapContainer
-              center={[coords.lat, coords.lon]}
-              zoom={13}
-              scrollWheelZoom={false}
-              dragging={true}
-              touchZoom={true}
-              className="dc-clean-map-canvas"
-            >
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                maxZoom={18}
-              />
-              <MapRecenter center={[coords.lat, coords.lon]} />
-
-              {/* User Location Marker */}
-              <Marker position={[coords.lat, coords.lon]} icon={createUserPinIcon()}>
-                <Popup>
-                  <div className="dc-map-popup-clean">
-                    <strong>{t('common.yourLocation', 'Your Location')}</strong>
-                    <p>{locationName}</p>
-                  </div>
-                </Popup>
-              </Marker>
-
-              {/* Shelter Markers */}
-              {shelters.slice(0, 5).map((s, idx) => {
-                const sLat = Number(s.latitude);
-                const sLon = Number(s.longitude);
-                if (isNaN(sLat) || isNaN(sLon)) return null;
-                return (
-                  <Marker key={s._id || idx} position={[sLat, sLon]} icon={createShelterPinIcon()}>
-                    <Popup>
-                      <div className="dc-map-popup-clean">
-                        <strong>{s.name}</strong>
-                        <p>{s.address || 'Emergency Shelter'}</p>
-                        <span className="dc-shelter-popup-badge">
-                          {s.capacity ? `${s.capacity - (s.occupancy || 0)} beds available` : 'Open'}
-                        </span>
-                      </div>
-                    </Popup>
-                  </Marker>
-                );
-              })}
-            </MapContainer>
-          </div>
-        </section>
-
-        {/* ===================================================================
-            SECTION F: ONE SMALL QUICK-ACTIONS ROW
-            =================================================================== */}
-        <section className="dc-home-quick-actions" aria-label="Quick Actions">
-          {/* Action 1: Report Incident */}
-          <button
-            type="button"
-            id="dc-quick-report"
-            onClick={onOpenIncident}
-            className="dc-quick-action-btn dc-action-report"
-            title={t('home.reportHazard', 'Submit a verified community hazard report')}
-          >
-            <PlusCircle size={18} />
-            <span>{t('home.reportHazard', 'Report Incident')}</span>
-          </button>
-
-          {/* Action 2: Find Shelter */}
-          <button
-            type="button"
-            id="dc-quick-help"
-            onClick={() => navigate('/shelters')}
-            className="dc-quick-action-btn dc-action-shelter"
-            title={t('home.findShelter', 'Browse verified emergency shelters and relief centers')}
-          >
-            <Home size={18} />
-            <span>{t('home.findShelter', 'Find Shelter')}</span>
-          </button>
-
-          {/* Action 3: Emergency SOS */}
+        {/* Immediate Critical Actions Row (No scroll required on mobile) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
             id="dc-home-sos-btn"
             onClick={onOpenSos}
-            className="dc-quick-action-btn dc-action-sos"
-            title={t('emergency.broadcastSos', 'Broadcast emergency SOS distress beacon')}
+            className="btn btn-emergency"
+            style={{ minHeight: '44px', padding: '0 18px' }}
           >
-            <Radio size={18} className="dc-pulse-icon" />
+            <Radio size={17} />
             <span>{t('emergency.broadcastSos', 'Emergency SOS')}</span>
           </button>
 
-          {/* Action 4: Transparency Ledger & Blockchain Verification */}
           <button
             type="button"
-            id="dc-quick-transparency"
-            onClick={() => navigate('/transparency')}
-            className="dc-quick-action-btn dc-action-transparency"
-            title={t('transparency.transparencySubtitle', 'Inspect cryptographic blockchain verification records and aid distribution proofs')}
+            id="dc-quick-report"
+            onClick={onOpenIncident}
+            className="btn btn-primary"
+            style={{ minHeight: '44px' }}
           >
-            <ShieldCheck size={18} />
-            <span>{t('nav.transparencyLedger', 'Transparency Ledger')}</span>
+            <PlusCircle size={16} />
+            <span>{t('home.reportHazard', 'Report Incident')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/emergency?tab=directory')}
+            className="btn btn-outline"
+            style={{ minHeight: '44px' }}
+          >
+            <PhoneCall size={15} />
+            <span>{t('nav.emergencyContacts', 'Emergency Contacts')}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 2. IMPORTANT EMERGENCY ALERT BANNER (When active alerts exist) */}
+      {primaryAlert ? (
+        <section
+          role="region"
+          aria-label="Active Emergency Alert"
+          style={{
+            background: '#FEF2F2',
+            border: '1px solid #FECACA',
+            borderLeft: '4px solid #DC2626',
+            borderRadius: '12px',
+            padding: '16px 20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ flex: '1 1 300px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+              <span className="badge badge-critical">{primaryAlert.severity || 'ALERT'}</span>
+              {primaryAlert.location && (
+                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#7F1D1D' }}>
+                  Sector: {primaryAlert.location}
+                </span>
+              )}
+              <span style={{ fontSize: '0.75rem', color: '#991B1B' }}>
+                {primaryAlert.source || 'Backend Alert Registry'}
+              </span>
+            </div>
+            <div style={{ fontSize: '1.02rem', fontWeight: 700, color: '#7F1D1D' }}>
+              {primaryAlert.title}
+            </div>
+            <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: '#991B1B', lineHeight: 1.45 }}>
+              {primaryAlert.message || primaryAlert.description}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/emergency?tab=directory')}
+            className="btn btn-outline btn-sm"
+            style={{ borderColor: '#FCA5A5', color: '#991B1B' }}
+          >
+            <span>{t('alerts.viewDetails', 'View All Alerts')}</span>
+            <ArrowRight size={14} />
           </button>
         </section>
-      </div>
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            padding: '10px 16px',
+            borderRadius: '10px',
+            background: '#F0FDFA',
+            border: '1px solid #99F6E4',
+            color: '#0F766E',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <ShieldCheck size={17} />
+            <span>{t('alerts.noActiveAlerts', 'No active emergency alerts logged for your sector.')}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/safety')}
+            className="btn btn-ghost btn-sm"
+            style={{ color: '#0F766E', padding: '4px 8px' }}
+          >
+            <span>{t('nav.safetyGuides', 'Review Safety Guides')}</span>
+            <ArrowRight size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* 3. FOUR COMPACT KPI CARDS (Strictly real API counts) */}
+      <section className="dc-kpi-row-4" aria-label="Operational Overview">
+        <button
+          type="button"
+          className="dc-home-kpi-card"
+          onClick={() => navigate('/emergency')}
+          style={{ borderLeft: '4px solid #DC2626' }}
+        >
+          <div className="dc-home-kpi-label">
+            <span>{t('home.activeSosCard', 'Active Emergency Requests')}</span>
+            <Radio size={15} color="#DC2626" />
+          </div>
+          <div className="dc-home-kpi-value" style={{ color: activeSosCount > 0 ? '#DC2626' : '#0F172A' }}>
+            {dataLoading ? '...' : apiStatus.sosOk ? activeSosCount : 'Unavailable'}
+          </div>
+          <div className="dc-home-kpi-meta">
+            {apiStatus.sosOk
+              ? `${sosRequests.length} total recorded requests`
+              : 'Live SOS backend unavailable'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          id="dc-quick-help"
+          className="dc-home-kpi-card"
+          onClick={() => navigate('/shelters')}
+          style={{ borderLeft: '4px solid #0F766E' }}
+        >
+          <div className="dc-home-kpi-label">
+            <span>{t('home.availableSheltersCard', 'Available Shelters')}</span>
+            <Building2 size={15} color="#0F766E" />
+          </div>
+          <div className="dc-home-kpi-value" style={{ color: '#0F766E' }}>
+            {dataLoading ? '...' : apiStatus.sheltersOk ? openShelters.length : 'Unavailable'}
+          </div>
+          <div className="dc-home-kpi-meta">
+            {apiStatus.sheltersOk
+              ? `${totalOpenBeds.toLocaleString()} open beds across ${shelters.length} shelters`
+              : 'Shelter directory unavailable'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="dc-home-kpi-card"
+          onClick={() => navigate('/emergency?tab=directory')}
+          style={{ borderLeft: '4px solid #B45309' }}
+        >
+          <div className="dc-home-kpi-label">
+            <span>{t('home.activeAlertsCard', 'Active Alerts')}</span>
+            <Bell size={15} color="#B45309" />
+          </div>
+          <div className="dc-home-kpi-value">
+            {dataLoading ? '...' : apiStatus.alertsOk ? activeAlerts.length : 'Unavailable'}
+          </div>
+          <div className="dc-home-kpi-meta">
+            {apiStatus.alertsOk
+              ? `${alerts.length} advisories in registry`
+              : 'Alert feed unavailable'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="dc-home-kpi-card"
+          onClick={() => navigate('/emergency?tab=incidents')}
+          style={{ borderLeft: '4px solid #0F2942' }}
+        >
+          <div className="dc-home-kpi-label">
+            <span>{t('home.recentIncidentsCard', 'Recent Incidents')}</span>
+            <AlertTriangle size={15} color="#0F2942" />
+          </div>
+          <div className="dc-home-kpi-value">
+            {dataLoading ? '...' : apiStatus.incidentsOk ? incidents.length : 'Unavailable'}
+          </div>
+          <div className="dc-home-kpi-meta">
+            {apiStatus.incidentsOk
+              ? `${verifiedIncidentsCount} verified · ${Math.max(0, incidents.length - verifiedIncidentsCount)} unverified`
+              : 'Incident feed unavailable'}
+          </div>
+        </button>
+      </section>
+
+      {/* 4. MAIN TWO-COLUMN CONTENT GRID */}
+      <section className="dc-home-main-grid">
+        {/* LEFT COLUMN: MAP OVERVIEW + RECENT INCIDENTS */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Regional Map Overview */}
+          <div className="dc-panel-card dc-map-preview-wrap dc-home-map-card">
+            <div className="dc-panel-card-header">
+              <div>
+                <h2 className="dc-panel-card-title">
+                  <MapPin size={16} color="#0F2942" />
+                  <span>{t('map.regionalMap', 'Regional Map & Sector Overview')}</span>
+                </h2>
+                <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                  {coords.lat.toFixed(4)}°N, {coords.lon.toFixed(4)}°E · Showing real backend shelter & incident coordinates
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/map')}
+                className="btn btn-outline btn-sm"
+              >
+                <span>{t('common.openFullMap', 'Full Map')}</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
+
+            <div className="dc-map-preview-leaflet-box" style={{ height: '270px' }}>
+              <MapContainer
+                center={[coords.lat, coords.lon]}
+                zoom={12}
+                scrollWheelZoom={false}
+                className="dc-clean-map-canvas"
+              >
+                <TileLayer
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  maxZoom={18}
+                />
+                <MapRecenter center={[coords.lat, coords.lon]} />
+
+                <Marker position={[coords.lat, coords.lon]} icon={userPinIcon}>
+                  <Popup>
+                    <strong>Active Location</strong>
+                    <div style={{ fontSize: '0.8rem', color: '#475569' }}>{locationName}</div>
+                  </Popup>
+                </Marker>
+
+                {shelters.slice(0, 8).map((s, idx) => {
+                  const sLat = Number(s.latitude);
+                  const sLon = Number(s.longitude);
+                  if (isNaN(sLat) || isNaN(sLon)) return null;
+                  return (
+                    <Marker key={s._id || `s-${idx}`} position={[sLat, sLon]} icon={shelterPinIcon}>
+                      <Popup>
+                        <strong>{s.name}</strong>
+                        <div style={{ fontSize: '0.78rem', color: '#475569' }}>{s.address}</div>
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0F766E', marginTop: '4px' }}>
+                          Available: {Math.max(0, (s.capacity || 0) - (s.occupancy || 0))} beds
+                        </div>
+                      </Popup>
+                    </Marker>
+                  );
+                })}
+
+                {incidents.slice(0, 8).map((inc, idx) => {
+                  const iLat = Number(inc.latitude ?? inc.location?.coordinates?.[1]);
+                  const iLon = Number(inc.longitude ?? inc.location?.coordinates?.[0]);
+                  if (isNaN(iLat) || isNaN(iLon)) return null;
+                  return (
+                    <Marker key={inc._id || `inc-${idx}`} position={[iLat, iLon]} icon={incidentPinIcon}>
+                      <Popup>
+                        <strong>{inc.title}</strong>
+                        <div style={{ fontSize: '0.76rem', color: '#B91C1C', fontWeight: 600 }}>
+                          {inc.verificationStatus || inc.status || 'Submitted'} · {inc.severity}
+                        </div>
+                      </Popup>
+                    </Marker>
+                  );
+                })}
+              </MapContainer>
+            </div>
+          </div>
+
+          {/* Recent Incidents Feed (Genuine API records with clear verification badge) */}
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-header">
+              <h2 className="dc-panel-card-title">
+                <Activity size={16} color="#0F2942" />
+                <span>{t('incidents.recentFeed', 'Recent Incident Activity')}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/emergency?tab=incidents')}
+                className="btn btn-ghost btn-sm"
+              >
+                <span>{t('common.viewAll', 'Manage & Report')}</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+
+            <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {dataLoading ? (
+                <div style={{ padding: '16px 0', textAlign: 'center', fontSize: '0.85rem', color: '#64748B' }}>
+                  {t('common.loading', 'Loading incidents...')}
+                </div>
+              ) : !apiStatus.incidentsOk ? (
+                <div className="dc-honest-notice">
+                  Incident service unavailable. You can still submit an SOS or report when back online.
+                </div>
+              ) : incidents.length === 0 ? (
+                <div style={{ padding: '16px 0', textAlign: 'center', fontSize: '0.85rem', color: '#64748B' }}>
+                  No incidents currently reported in the backend database.
+                </div>
+              ) : (
+                incidents.slice(0, 4).map((inc) => {
+                  const isVerified =
+                    inc.verificationStatus === 'Officially Verified' ||
+                    inc.verificationStatus === 'Community Corroborated' ||
+                    inc.status === 'Resolved';
+                  return (
+                    <div
+                      key={inc._id || inc.incidentId}
+                      onClick={() => navigate('/emergency?tab=incidents')}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid #E2E8F0',
+                        background: '#F8FAFC',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: '12px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0F172A', marginBottom: '2px' }}>
+                          {inc.title}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                          {typeof inc.location === 'string' ? inc.location : inc.location?.address || 'Sector Logged'} · {inc.type || inc.category || 'Incident'}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: 0 }}>
+                        <span className={`badge ${isVerified ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '0.68rem' }}>
+                          {isVerified ? 'Verified' : 'User Submitted'}
+                        </span>
+                        <span style={{ fontSize: '0.72rem', color: '#64748B' }}>{inc.severity || 'Moderate'}</span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: NEARBY SHELTERS & RESOURCES + WEATHER SNAPSHOT + RELIEF LEDGER */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Nearby Shelters & Resources */}
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-header">
+              <h2 className="dc-panel-card-title">
+                <Building2 size={16} color="#0F766E" />
+                <span>{t('shelters.nearbyResources', 'Shelters & Essential Services')}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/shelters')}
+                className="btn btn-ghost btn-sm"
+              >
+                <span>{t('common.browseAll', 'Directory')}</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+
+            <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {dataLoading ? (
+                <div style={{ padding: '14px 0', textAlign: 'center', fontSize: '0.85rem', color: '#64748B' }}>
+                  {t('common.loading', 'Loading shelters...')}
+                </div>
+              ) : shelters.length === 0 ? (
+                <div style={{ padding: '12px 0', fontSize: '0.84rem', color: '#64748B' }}>
+                  No shelter records currently available from server.
+                </div>
+              ) : (
+                shelters.slice(0, 3).map((s) => {
+                  const openBeds = Math.max(0, (Number(s.capacity) || 0) - (Number(s.occupancy) || 0));
+                  const lat = Number(s.latitude) || 28.6139;
+                  const lon = Number(s.longitude) || 77.2090;
+                  return (
+                    <div
+                      key={s._id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid #E2E8F0',
+                        background: '#F8FAFC',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0F172A' }}>{s.name}</div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748B' }}>{s.address}</div>
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: openBeds > 0 ? '#0F766E' : '#B91C1C', marginTop: '3px' }}>
+                          {openBeds > 0 ? `${openBeds} beds open` : 'Full'} · Status: {s.status || 'Open'}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                        {s.phone && (
+                          <a href={`tel:${s.phone}`} className="btn btn-outline btn-sm" title={`Call ${s.name}`}>
+                            <PhoneCall size={13} />
+                          </a>
+                        )}
+                        <a
+                          href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-outline btn-sm"
+                          title="Directions"
+                        >
+                          <Navigation size={13} />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {resources.length > 0 && (
+                <div style={{ marginTop: '4px', paddingTop: '10px', borderTop: '1px solid #E2E8F0' }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    Essential Facilities ({resources.length})
+                  </div>
+                  {resources.slice(0, 2).map((res) => (
+                    <div
+                      key={res._id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '0.82rem',
+                        padding: '6px 0',
+                      }}
+                    >
+                      <span style={{ color: '#0F172A', fontWeight: 500 }}>
+                        {res.name} <span style={{ color: '#64748B' }}>({res.type})</span>
+                      </span>
+                      {res.phone && (
+                        <a href={`tel:${res.phone}`} style={{ color: '#0F2942', fontWeight: 600 }}>
+                          {res.phone}
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Local Weather Telemetry Snapshot */}
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-header">
+              <h2 className="dc-panel-card-title">
+                <CloudRain size={16} color="#0284C7" />
+                <span>{t('weather.currentConditions', 'Local Weather Conditions')}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/weather')}
+                className="btn btn-ghost btn-sm"
+              >
+                <span>{t('home.viewWeather', 'Forecast')}</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+            <div className="dc-panel-card-body">
+              {weatherLoading ? (
+                <div style={{ fontSize: '0.85rem', color: '#64748B' }}>Loading weather telemetry...</div>
+              ) : currentTemp != null ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <div>
+                    <div style={{ fontSize: '2.1rem', fontWeight: 700, color: '#0F172A', lineHeight: 1 }}>
+                      {Math.round(currentTemp)}°C
+                    </div>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#334155', marginTop: '4px' }}>
+                      {translateWeatherConditionText(currentCondition || 'Clear', t)}
+                    </div>
+                    {feelsLike != null && (
+                      <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                        {t('weather.feelsLike', 'Feels like')} {Math.round(feelsLike)}°C · Source: Open-Meteo
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/weather')}
+                    className="btn btn-outline btn-sm"
+                  >
+                    <span>7-Day & AQI</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.84rem', color: '#64748B' }}>
+                  Live weather telemetry unavailable. Select a sector or view Weather Forecast.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Relief Transparency Shortcut */}
+          <div className="dc-panel-card">
+            <div className="dc-panel-card-body" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0F172A' }}>
+                  {t('nav.transparencyLedger', 'Relief Transparency & Audit Ledger')}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
+                  Inspect in-kind donations, supply journeys, and prototype SHA-256 verification receipts.
+                </div>
+              </div>
+              <button
+                type="button"
+                id="dc-quick-transparency"
+                onClick={() => navigate('/transparency')}
+                className="btn btn-outline btn-sm"
+                style={{ flexShrink: 0 }}
+              >
+                <span>Open</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
