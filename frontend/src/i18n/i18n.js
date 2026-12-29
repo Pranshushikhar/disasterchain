@@ -8,50 +8,48 @@ import {
   RTL_LANGUAGES,
 } from './languageConfig';
 
-// Import all 20 locale dictionaries
+// Keep English synchronous for zero-latency boot; lazy-load the other 19 locale chunks on demand
 import en from './locales/en.json';
-import hi from './locales/hi.json';
-import bn from './locales/bn.json';
-import te from './locales/te.json';
-import mr from './locales/mr.json';
-import ta from './locales/ta.json';
-import gu from './locales/gu.json';
-import kn from './locales/kn.json';
-import ml from './locales/ml.json';
-import pa from './locales/pa.json';
-import or from './locales/or.json';
-import as from './locales/as.json';
-import ur from './locales/ur.json';
-import sa from './locales/sa.json';
-import ne from './locales/ne.json';
-import kok from './locales/kok.json';
-import ks from './locales/ks.json';
-import mai from './locales/mai.json';
-import sd from './locales/sd.json';
-import mni from './locales/mni.json';
+
+const LOCALE_LOADERS = {
+  hi: () => import(/* webpackChunkName: "locale-hi" */ './locales/hi.json'),
+  bn: () => import(/* webpackChunkName: "locale-bn" */ './locales/bn.json'),
+  te: () => import(/* webpackChunkName: "locale-te" */ './locales/te.json'),
+  mr: () => import(/* webpackChunkName: "locale-mr" */ './locales/mr.json'),
+  ta: () => import(/* webpackChunkName: "locale-ta" */ './locales/ta.json'),
+  gu: () => import(/* webpackChunkName: "locale-gu" */ './locales/gu.json'),
+  kn: () => import(/* webpackChunkName: "locale-kn" */ './locales/kn.json'),
+  ml: () => import(/* webpackChunkName: "locale-ml" */ './locales/ml.json'),
+  pa: () => import(/* webpackChunkName: "locale-pa" */ './locales/pa.json'),
+  or: () => import(/* webpackChunkName: "locale-or" */ './locales/or.json'),
+  as: () => import(/* webpackChunkName: "locale-as" */ './locales/as.json'),
+  ur: () => import(/* webpackChunkName: "locale-ur" */ './locales/ur.json'),
+  sa: () => import(/* webpackChunkName: "locale-sa" */ './locales/sa.json'),
+  ne: () => import(/* webpackChunkName: "locale-ne" */ './locales/ne.json'),
+  kok: () => import(/* webpackChunkName: "locale-kok" */ './locales/kok.json'),
+  ks: () => import(/* webpackChunkName: "locale-ks" */ './locales/ks.json'),
+  mai: () => import(/* webpackChunkName: "locale-mai" */ './locales/mai.json'),
+  sd: () => import(/* webpackChunkName: "locale-sd" */ './locales/sd.json'),
+  mni: () => import(/* webpackChunkName: "locale-mni" */ './locales/mni.json'),
+};
 
 const LOCALES = {
   en,
-  hi,
-  bn,
-  te,
-  mr,
-  ta,
-  gu,
-  kn,
-  ml,
-  pa,
-  or,
-  as,
-  ur,
-  sa,
-  ne,
-  kok,
-  ks,
-  mai,
-  sd,
-  mni,
 };
+
+export async function loadLocale(code) {
+  if (!code || LOCALES[code]) return LOCALES[code] || LOCALES.en;
+  const loader = LOCALE_LOADERS[code];
+  if (!loader) return LOCALES.en;
+  try {
+    const mod = await loader();
+    LOCALES[code] = mod.default || mod;
+    return LOCALES[code];
+  } catch (err) {
+    console.warn(`[i18n] Failed to lazy-load locale chunk "${code}":`, err?.message || err);
+    return LOCALES.en;
+  }
+}
 
 // Set of warned missing keys to avoid spamming console
 const warnedKeys = new Set();
@@ -145,6 +143,20 @@ function getInitialLanguage() {
 
 export const LanguageProvider = ({ children }) => {
   const [currentLanguage, setCurrentLanguageState] = useState(getInitialLanguage);
+  const [localeRevision, setLocaleRevision] = useState(0);
+
+  // Lazy-load non-English dictionary whenever active language changes
+  useEffect(() => {
+    let active = true;
+    if (currentLanguage && currentLanguage !== DEFAULT_LANGUAGE && !LOCALES[currentLanguage]) {
+      loadLocale(currentLanguage).then(() => {
+        if (active) setLocaleRevision((rev) => rev + 1);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [currentLanguage]);
 
   const languageConfig = useMemo(() => getLanguageConfig(currentLanguage), [currentLanguage]);
   const isRtl = useMemo(() => RTL_LANGUAGES.includes(currentLanguage), [currentLanguage]);
@@ -181,9 +193,11 @@ export const LanguageProvider = ({ children }) => {
 
   const t = useCallback(
     (key, paramsOrFallback = null, explicitFallback = null) => {
+      // Tie callback dependency cleanly to currentLanguage and lazy localeRevision
+      void localeRevision;
       return translate(key, currentLanguage, paramsOrFallback, explicitFallback);
     },
-    [currentLanguage]
+    [currentLanguage, localeRevision]
   );
 
   // Safe formatting helpers using Intl

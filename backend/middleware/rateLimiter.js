@@ -39,4 +39,17 @@ const aiLimiter = rateLimit({
   },
 });
 
-module.exports = { authLimiter, generalLimiter, aiLimiter };
+// Dedicated public SOS / incident creation limiter (prevents flooding without blocking emergencies)
+const writeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => process.env.NODE_ENV === 'test',
+  message: {
+    success: false,
+    message: 'Too many emergency/report submissions from this IP. For immediate life-threatening assistance dial 112 directly.',
+  },
+});
+
+module.exports = { authLimiter, generalLimiter, aiLimiter, writeLimiter };

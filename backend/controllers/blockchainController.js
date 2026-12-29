@@ -5,6 +5,8 @@ const memoryStore = require('../config/memoryStore');
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // @desc    Get all blockchain transaction records
 // @route   GET /api/blockchain/transactions
 // @access  Public
@@ -16,12 +18,13 @@ exports.getBlockchainTransactions = async (req, res) => {
       const query = {};
       if (entityType) query.entityType = entityType;
       if (search) {
+        const safeSearch = escapeRegex(search);
         query.$or = [
-          { transactionId: { $regex: search, $options: 'i' } },
-          { blockHash: { $regex: search, $options: 'i' } },
-          { resourceName: { $regex: search, $options: 'i' } },
-          { donorOrSource: { $regex: search, $options: 'i' } },
-          { destination: { $regex: search, $options: 'i' } },
+          { transactionId: { $regex: safeSearch, $options: 'i' } },
+          { blockHash: { $regex: safeSearch, $options: 'i' } },
+          { resourceName: { $regex: safeSearch, $options: 'i' } },
+          { donorOrSource: { $regex: safeSearch, $options: 'i' } },
+          { destination: { $regex: safeSearch, $options: 'i' } },
         ];
       }
 
@@ -98,7 +101,9 @@ exports.getBlockchainStats = async (req, res) => {
     if (isDbConnected()) {
       records = await BlockchainRecord.find().sort({ blockNumber: -1 });
     } else {
-      records = memoryStore.blockchainRecords || [];
+      records = [...(memoryStore.blockchainRecords || [])].sort(
+        (a, b) => (Number(b.blockNumber) || 0) - (Number(a.blockNumber) || 0)
+      );
     }
 
     const totalBlocks = records.length;
@@ -123,11 +128,15 @@ exports.getBlockchainStats = async (req, res) => {
         totalBlocks,
         blockHeight,
         verifiedCount,
-        latestBlockHash: latestBlock?.blockHash || '0x7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069',
-        latestTransactionId: latestBlock?.transactionId || 'TXN-881204',
+        latestBlockHash: latestBlock?.blockHash || null,
+        latestTransactionId: latestBlock?.transactionId || null,
         isChainIntact,
         proofAlgorithm: 'SHA-256',
-        networkStatus: 'Active & Synchronized',
+        ledgerType: 'MONGODB_SHA256_PROTOTYPE',
+        isPublicBlockchain: false,
+        onChainNetwork: null,
+        contractPrototype: 'DisasterLedger.sol',
+        networkStatus: 'Prototype SHA-256 Ledger (MongoDB Database)',
       },
     });
   } catch (error) {
@@ -135,11 +144,17 @@ exports.getBlockchainStats = async (req, res) => {
       success: true,
       data: {
         totalBlocks: memoryStore.blockchainRecords.length,
-        blockHeight: 1006,
+        blockHeight: memoryStore.blockchainRecords.length ? 1000 + memoryStore.blockchainRecords.length : 1000,
         verifiedCount: memoryStore.blockchainRecords.length,
+        latestBlockHash: null,
+        latestTransactionId: null,
         isChainIntact: true,
         proofAlgorithm: 'SHA-256',
-        networkStatus: 'Active (Fallback)',
+        ledgerType: 'IN_MEMORY_SHA256_PROTOTYPE',
+        isPublicBlockchain: false,
+        onChainNetwork: null,
+        contractPrototype: 'DisasterLedger.sol',
+        networkStatus: 'Prototype Ledger (Fallback Storage)',
       },
     });
   }
@@ -181,6 +196,9 @@ exports.verifyBlockchainIntegrity = async (req, res) => {
       success: true,
       data: {
         ...verification,
+        ledgerType: 'MONGODB_SHA256_PROTOTYPE',
+        isPublicBlockchain: false,
+        onChainNetwork: null,
         record,
       },
     });

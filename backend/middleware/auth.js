@@ -25,7 +25,9 @@ const protect = async (req, res, next) => {
       if (isDbConnected()) {
         let user = null;
         try {
-          user = await User.findById(decoded.id).select('-password');
+          user = await User.findById(decoded.id).select(
+            '-password -resetPasswordToken -resetPasswordExpires -verificationToken -verificationTokenExpires'
+          );
         } catch (e) {}
 
         if (!user) {

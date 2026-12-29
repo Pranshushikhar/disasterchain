@@ -17,6 +17,22 @@ const {
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
 
+const SAFE_USER_PROJECTION = '-password -resetPasswordToken -resetPasswordExpires -verificationToken -verificationTokenExpires';
+
+const sanitizeUser = (doc) => {
+  if (!doc || typeof doc !== 'object') return doc;
+  const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  delete obj.password;
+  delete obj.resetPasswordToken;
+  delete obj.resetPasswordExpires;
+  delete obj.verificationToken;
+  delete obj.verificationTokenExpires;
+  delete obj.rawToken;
+  delete obj.resetTokenHash;
+  delete obj.__v;
+  return obj;
+};
+
 // Helper to generate JWT token
 const generateToken = (id, role, email = '', name = '') => {
   return jwt.sign(
@@ -497,7 +513,7 @@ exports.login = async (req, res) => {
         success: true,
         message: 'Login successful',
         token,
-        user: memoryUser,
+        user: sanitizeUser(memoryUser),
       });
     }
 
@@ -946,7 +962,7 @@ exports.resetPassword = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     if (isDbConnected() && req.user) {
-      const user = await User.findById(req.user._id).select('-password');
+      const user = await User.findById(req.user._id).select(SAFE_USER_PROJECTION);
       if (user) {
         const [sosCount, incidentCount] = await Promise.all([
           SosRequest.countDocuments({ reportedBy: user._id }),
@@ -956,7 +972,7 @@ exports.getMe = async (req, res) => {
         return res.json({
           success: true,
           data: {
-            ...user.toObject(),
+            ...sanitizeUser(user),
             stats: {
               sosCount,
               incidentCount,
@@ -970,7 +986,7 @@ exports.getMe = async (req, res) => {
     return res.json({
       success: true,
       data: {
-        ...fallbackUser,
+        ...sanitizeUser(fallbackUser),
         stats: {
           sosCount: 1,
           incidentCount: 1,
@@ -1005,19 +1021,19 @@ exports.updateDetails = async (req, res) => {
         req.user._id,
         { name: name.trim(), updatedAt: Date.now() },
         { new: true, runValidators: true }
-      ).select('-password');
+      ).select(SAFE_USER_PROJECTION);
 
       return res.json({
         success: true,
         message: 'Profile updated successfully',
-        data: user,
+        data: sanitizeUser(user),
       });
     }
 
     return res.json({
       success: true,
       message: 'Profile updated successfully',
-      data: { ...req.user, name },
+      data: { ...sanitizeUser(req.user), name },
     });
   } catch (error) {
     console.error('Update details error:', error);
@@ -1094,18 +1110,16 @@ exports.updatePreferences = async (req, res) => {
 exports.getUsers = async (req, res) => {
   try {
     if (isDbConnected()) {
-      const users = await User.find({}).select('-password').sort({ createdAt: -1 });
+      const users = await User.find({}).select(SAFE_USER_PROJECTION).sort({ createdAt: -1 });
+      const sanitizedUsers = users.map(sanitizeUser);
       return res.json({
         success: true,
-        count: users.length,
-        data: users,
+        count: sanitizedUsers.length,
+        data: sanitizedUsers,
       });
     }
 
-    const fallbackUsers = memoryStore.users.map((u) => {
-      const { password, ...safeUser } = u;
-      return safeUser;
-    });
+    const fallbackUsers = memoryStore.users.map(sanitizeUser);
 
     return res.json({
       success: true,
@@ -1141,7 +1155,7 @@ exports.updateUserRole = async (req, res) => {
         req.params.id,
         { role },
         { new: true, runValidators: true }
-      ).select('-password');
+      ).select(SAFE_USER_PROJECTION);
 
       if (!user) {
         return res.status(404).json({
@@ -1153,7 +1167,7 @@ exports.updateUserRole = async (req, res) => {
       return res.json({
         success: true,
         message: `User role updated to ${role}`,
-        data: user,
+        data: sanitizeUser(user),
       });
     }
 

@@ -23,6 +23,7 @@ const {
   getAdminVerificationStats,
 } = require('../controllers/incidentVerificationController');
 const { protect, authorize, authorizeAdmin, optionalAuth } = require('../middleware/auth');
+const { writeLimiter } = require('../middleware/rateLimiter');
 
 // --- Pre-creation & Analysis routes ---
 router.post('/check-duplicates', checkDuplicates);
@@ -34,7 +35,7 @@ router.get('/admin/verification-stats', protect, authorizeAdmin, getAdminVerific
 // --- Base CRUD routes ---
 router.route('/')
   .get(getIncidents)
-  .post(optionalAuth, createIncident);
+  .post(writeLimiter, optionalAuth, createIncident);
 
 router.route('/:id')
   .get(getIncidentById)

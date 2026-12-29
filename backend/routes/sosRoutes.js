@@ -6,14 +6,15 @@ const {
   createSosRequest,
   updateSosStatus,
 } = require('../controllers/sosController');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, authorize, optionalAuth } = require('../middleware/auth');
+const { writeLimiter } = require('../middleware/rateLimiter');
 
 router.route('/')
-  .get(getSosRequests)
-  .post(createSosRequest);
+  .get(optionalAuth, getSosRequests)
+  .post(writeLimiter, optionalAuth, createSosRequest);
 
 router.route('/:id')
-  .get(getSosRequestById);
+  .get(optionalAuth, getSosRequestById);
 
 router.route('/:id/status')
   .put(protect, authorize('admin', 'responder'), updateSosStatus);

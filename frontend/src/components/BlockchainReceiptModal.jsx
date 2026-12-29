@@ -10,14 +10,15 @@ const BlockchainReceiptModal = ({ isOpen = true, onClose, record, item }) => {
   if ((isOpen !== undefined && !isOpen) || !targetRecord) return null;
 
   const handleCopyHash = () => {
-    const hash = targetRecord.blockHash || '0x7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069';
-    navigator.clipboard.writeText(hash);
+    const hash = targetRecord.blockHash;
+    if (!hash) return;
+    navigator.clipboard?.writeText(hash);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="dc-bc-receipt-title">
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '640px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -26,53 +27,58 @@ const BlockchainReceiptModal = ({ isOpen = true, onClose, record, item }) => {
                 width: '38px',
                 height: '38px',
                 borderRadius: '10px',
-                background: 'rgba(99, 102, 241, 0.15)',
-                border: '1px solid rgba(99, 102, 241, 0.4)',
+                background: '#EEF2FF',
+                border: '1px solid #C7D2FE',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Icon name="blockchain" size={20} color="#818cf8" />
+              <Icon name="blockchain" size={20} color="#0F2942" />
             </div>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{t('transparency.proof', 'Cryptographic Blockchain Record')}</h2>
+              <h2 id="dc-bc-receipt-title" style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A' }}>{t('transparency.proof', 'Prototype Audit Ledger Record')}</h2>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                {t('transparency.ledgerSubtitle', 'DisasterChain Prototype Audit Ledger')}
+                {t('transparency.ledgerSubtitle', 'SHA-256 Tamper-Evident Backend Record (Prototype)')}
               </div>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="btn btn-ghost"
+            aria-label="Close receipt modal"
             style={{ padding: '0.4rem', color: 'var(--text-muted)' }}
           >
             <Icon name="close" size={20} />
           </button>
         </div>
 
-        {/* Verification Status Banner */}
+        {/* Honest Verification & Prototype Boundary Banner */}
         <div
           style={{
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
+            background: targetRecord.blockHash ? '#F0FDFA' : '#FFFBEB',
+            border: `1px solid ${targetRecord.blockHash ? '#99F6E4' : '#FDE68A'}`,
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1.15rem',
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             gap: '0.75rem',
-            marginBottom: '1.25rem',
+            marginBottom: '1rem',
           }}
         >
-          <div style={{ color: '#34d399' }}>
-            <Icon name="shield-check" size={24} color="#34d399" />
+          <div style={{ color: targetRecord.blockHash ? '#0F766E' : '#B45309', marginTop: '2px' }}>
+            <Icon name="shield-check" size={22} color={targetRecord.blockHash ? '#0F766E' : '#B45309'} />
           </div>
-          <div>
-            <div style={{ color: '#34d399', fontWeight: 700, fontSize: '0.9rem' }}>
-              {t('transparency.verifiedImmutable', 'Cryptographically Verified & Immutable')}
+          <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: '#1E293B' }}>
+            <div style={{ color: targetRecord.blockHash ? '#0F766E' : '#92400E', fontWeight: 700, fontSize: '0.88rem', marginBottom: '2px' }}>
+              {targetRecord.blockHash
+                ? t('transparency.verifiedImmutable', 'SHA-256 Ledger Integrity Recorded (MongoDB Prototype)')
+                : 'Missing Cryptographic Hash Record'}
             </div>
-            <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
-              {t('transparency.hashIntegrity', 'SHA-256 block hash integrity validated across network audit nodes.')}
+            <div>
+              <strong>Verified:</strong> Payload SHA-256 digest & previous-block link stored in DisasterChain database.<br />
+              <strong>Prototype Scope:</strong> Not broadcast to Ethereum/Polygon mainnet (`DisasterLedger.sol` is a prototype reference contract).
             </div>
           </div>
         </div>
@@ -80,8 +86,8 @@ const BlockchainReceiptModal = ({ isOpen = true, onClose, record, item }) => {
         {/* Block Data Box */}
         <div
           style={{
-            background: 'var(--dc-surface-2, #EFE9DC)',
-            border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
+            background: 'var(--dc-surface-2, #F8FAFC)',
+            border: '1px solid var(--border-medium, #CBD5E1)',
             borderRadius: 'var(--radius-lg)',
             padding: '1.25rem',
             fontSize: '0.85rem',
@@ -93,45 +99,52 @@ const BlockchainReceiptModal = ({ isOpen = true, onClose, record, item }) => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>{t('blockchain.transactionId', 'TRANSACTION ID')}</div>
-              <div style={{ color: 'var(--dc-forest, #263F35)', fontWeight: 700, fontSize: '0.95rem' }}>{targetRecord.transactionId || 'TXN-881204'}</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>{t('blockchain.transactionId', 'LEDGER RECORD ID')}</div>
+              <div style={{ color: '#0F2942', fontWeight: 700, fontSize: '0.95rem' }}>{targetRecord.transactionId || 'Unrecorded'}</div>
             </div>
             <div>
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase', textAlign: 'right' }}>{t('blockchain.blockNumber', 'BLOCK NUMBER')}</div>
-              <div style={{ color: 'var(--dc-earth-green, #496B5A)', fontWeight: 700, textAlign: 'right' }}>#{targetRecord.blockNumber || 1001}</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase', textAlign: 'right' }}>{t('blockchain.blockNumber', 'SEQUENCE #')}</div>
+              <div style={{ color: '#0F766E', fontWeight: 700, textAlign: 'right' }}>#{targetRecord.blockNumber || 'N/A'}</div>
             </div>
           </div>
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>{t('blockchain.blockHash', 'BLOCK HASH (SHA-256)')}</span>
-              <button
-                type="button"
-                onClick={handleCopyHash}
-                className="btn btn-ghost btn-sm"
-                style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', color: copied ? '#34d399' : 'var(--dc-earth-green, #496B5A)' }}
-              >
-                <Icon name={copied ? 'check' : 'copy'} size={13} />
-                <span>{copied ? t('common.copied', 'Copied!') : t('transparency.copyHash', 'Copy Hash')}</span>
-              </button>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>{t('blockchain.blockHash', 'RECORD HASH (SHA-256)')}</span>
+              {targetRecord.blockHash && (
+                <button
+                  type="button"
+                  onClick={handleCopyHash}
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', color: copied ? '#0F766E' : '#0F2942' }}
+                >
+                  <Icon name={copied ? 'check' : 'copy'} size={13} />
+                  <span>{copied ? t('common.copied', 'Copied!') : t('transparency.copyHash', 'Copy Hash')}</span>
+                </button>
+              )}
             </div>
-            <div style={{ color: 'var(--dc-forest, #263F35)', wordBreak: 'break-all', fontSize: '0.78rem', background: 'var(--dc-elevated, #FFFDF8)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))' }}>
-              {targetRecord.blockHash || '0x7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069'}
+            <div style={{ color: '#0F2942', wordBreak: 'break-all', fontSize: '0.78rem', background: '#FFFFFF', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid #CBD5E1' }}>
+              {targetRecord.blockHash || 'Not generated'}
             </div>
           </div>
 
           <div>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', marginBottom: '0.2rem', textTransform: 'uppercase' }}>{t('blockchain.prevBlockHash', 'PREVIOUS BLOCK HASH')}</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', marginBottom: '0.2rem', textTransform: 'uppercase' }}>{t('blockchain.prevBlockHash', 'PREVIOUS HASH LINK')}</div>
             <div style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', fontSize: '0.74rem' }}>
-              {targetRecord.previousBlockHash || '0x0000000000000000000000000000000000000000000000000000000000000000'}
+              {targetRecord.previousBlockHash || 'Genesis / Unavailable'}
             </div>
           </div>
 
           <div>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', marginBottom: '0.2rem', textTransform: 'uppercase' }}>{t('blockchain.digitalSignature', 'DIGITAL SIGNATURE')}</div>
-            <div style={{ color: 'var(--dc-earth-green, #496B5A)', wordBreak: 'break-all', fontSize: '0.74rem' }}>
-              {targetRecord.signature || '0xa41c7b89d6e4f3a2b1c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6'}
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', marginBottom: '0.2rem', textTransform: 'uppercase' }}>{t('blockchain.digitalSignature', 'SERVER VERIFICATION TAG')}</div>
+            <div style={{ color: '#0F766E', wordBreak: 'break-all', fontSize: '0.74rem' }}>
+              {targetRecord.signature || 'Not signed'}
             </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: '#475569', fontFamily: 'var(--font-main)' }}>
+            <span>Public Blockchain Network: <strong>None (Backend Prototype DB)</strong></span>
+            <span>{targetRecord.timestamp ? `Recorded: ${new Date(targetRecord.timestamp).toLocaleString()}` : ''}</span>
           </div>
 
           <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-main)' }}>

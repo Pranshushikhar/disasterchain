@@ -938,7 +938,7 @@ const AdminDashboard = () => {
                     <td>{d.destination}</td>
                     <td>
                       <span className="badge badge-blockchain" style={{ fontSize: '0.68rem' }}>
-                        {d.blockchainTransactionId || 'TXN-881204'}
+                        {d.blockchainTransactionId || 'Not Linked'}
                       </span>
                     </td>
                   </tr>

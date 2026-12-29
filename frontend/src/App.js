@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
@@ -9,43 +9,51 @@ import { WeatherGPTProvider, useWeatherGPT } from './context/WeatherGPTContext';
 import { EnvironmentProvider } from './context/EnvironmentContext';
 import { initNativeApp, registerBackButtonHandler } from './services/nativeService';
 
-// Modern Redesigned Core Components
-import CinematicIntro from './components/CinematicIntro';
-import OnboardingTour from './components/OnboardingTour';
-import LivingEnvironment from './components/LivingEnvironment';
+// Core Eager Shell Components (Home & Immediate SOS Modal remain zero-delay)
 import ModernNav, { WorkspaceTopHeader } from './components/ModernNav';
 import ModernHomePage from './pages/ModernHomePage';
-import EmergencyHelpPage from './pages/EmergencyHelpPage';
-import ModernWeatherPage from './pages/ModernWeatherPage';
-import ModernMapPage from './pages/ModernMapPage';
-import ModernSafetyPage from './pages/ModernSafetyPage';
-import ModernAcademyPage from './pages/ModernAcademyPage';
-import AcademyCoursePage from './pages/AcademyCoursePage';
-import AcademySimulationsPage from './pages/AcademySimulationsPage';
 import OfflineDetectionBanner from './components/OfflineDetectionBanner';
 import ModernSosModal from './components/ModernSosModal';
-import GlobalVoiceAssistant from './components/GlobalVoiceAssistant';
 import { VoiceAssistantProvider } from './context/VoiceAssistantContext';
 import CitySelectorModal from './components/CitySelectorModal';
 import Footer from './components/Footer';
-
-// Consolidated & Preserved Secondary Pages
-import SheltersPage from './pages/SheltersPage';
-import TransparencyLedgerPage from './pages/TransparencyLedgerPage';
-import ProfilePage from './pages/ProfilePage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
-import AdminDashboard from './pages/AdminDashboard';
-import IncidentModal from './components/IncidentModal';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import PWAUpdateToast from './components/PWAUpdateToast';
-import DesktopAppDownloadModal from './components/DesktopAppDownloadModal';
+
+// Route-Level Code Splitting (Avoids loading Admin, Academy, Map, Transparency on Home boot)
+const EmergencyHelpPage = lazy(() => import(/* webpackChunkName: "route-emergency" */ './pages/EmergencyHelpPage'));
+const SheltersPage = lazy(() => import(/* webpackChunkName: "route-shelters" */ './pages/SheltersPage'));
+const ModernSafetyPage = lazy(() => import(/* webpackChunkName: "route-safety" */ './pages/ModernSafetyPage'));
+const TransparencyLedgerPage = lazy(() => import(/* webpackChunkName: "route-transparency" */ './pages/TransparencyLedgerPage'));
+const ModernWeatherPage = lazy(() => import(/* webpackChunkName: "route-weather" */ './pages/ModernWeatherPage'));
+const ModernMapPage = lazy(() => import(/* webpackChunkName: "route-map" */ './pages/ModernMapPage'));
+const ModernAcademyPage = lazy(() => import(/* webpackChunkName: "route-academy" */ './pages/ModernAcademyPage'));
+const AcademyCoursePage = lazy(() => import(/* webpackChunkName: "route-academy-course" */ './pages/AcademyCoursePage'));
+const AcademySimulationsPage = lazy(() => import(/* webpackChunkName: "route-academy-sims" */ './pages/AcademySimulationsPage'));
+const ProfilePage = lazy(() => import(/* webpackChunkName: "route-profile" */ './pages/ProfilePage'));
+const AdminDashboard = lazy(() => import(/* webpackChunkName: "route-admin" */ './pages/AdminDashboard'));
+const LoginPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/LoginPage'));
+const RegisterPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/VerifyEmailPage'));
+
+// Secondary Modals & Assistant Widgets (Lazy Loaded)
+const CinematicIntro = lazy(() => import(/* webpackChunkName: "ui-intro" */ './components/CinematicIntro'));
+const OnboardingTour = lazy(() => import(/* webpackChunkName: "ui-tour" */ './components/OnboardingTour'));
+const LivingEnvironment = lazy(() => import(/* webpackChunkName: "ui-env" */ './components/LivingEnvironment'));
+const GlobalVoiceAssistant = lazy(() => import(/* webpackChunkName: "ui-assistant" */ './components/GlobalVoiceAssistant'));
+const IncidentModal = lazy(() => import(/* webpackChunkName: "ui-incident-modal" */ './components/IncidentModal'));
+const DesktopAppDownloadModal = lazy(() => import(/* webpackChunkName: "ui-desktop-app" */ './components/DesktopAppDownloadModal'));
+
+const RouteSuspenseFallback = () => (
+  <div className="dc-page-shell" role="status" aria-live="polite" style={{ padding: '48px 24px', textAlign: 'center', color: '#475569', fontSize: '0.9rem' }}>
+    Loading DisasterChain workspace...
+  </div>
+);
 
 const AppLayout = () => {
   const location = useLocation();
@@ -117,21 +125,26 @@ const AppLayout = () => {
       onOpenSettings={() => window.dispatchEvent(new CustomEvent('dc:openSettings'))}
     >
       <div className="dc-app-layout">
+      <a href="#dc-main-content" className="dc-skip-link">Skip to main content</a>
       {/* Offline Detection & Transition Banner */}
       <OfflineDetectionBanner />
 
       {/* 0. LIVING ENVIRONMENT ATMOSPHERIC CANVAS */}
-      <LivingEnvironment />
+      <Suspense fallback={null}>
+        <LivingEnvironment />
+      </Suspense>
 
-      {/* 1. CINEMATIC FIRST-OPEN INTRO (Plays once per session, smooth shared exit) */}
-      <AnimatePresence>
-        {showIntro && (
-          <CinematicIntro
-            onEnter={handleEnterIntro}
-            isReplay={isReplay}
-          />
-        )}
-      </AnimatePresence>
+      {/* 1. OPTIONAL NON-BLOCKING OVERVIEW MODAL */}
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {showIntro && (
+            <CinematicIntro
+              onEnter={handleEnterIntro}
+              isReplay={isReplay}
+            />
+          )}
+        </AnimatePresence>
+      </Suspense>
 
       {/* 2. PRIMARY NAVIGATION (Top on desktop, bottom on mobile) */}
       <ModernNav
@@ -142,10 +155,11 @@ const AppLayout = () => {
       />
 
       {/* 3. MAIN APPLICATION VIEWPORT WITH TOP HEADER & CLEAN ROUTING */}
-      <main className="dc-main-viewport">
+      <main id="dc-main-content" className="dc-main-viewport" tabIndex={-1}>
         {!isPublicStandalone && <WorkspaceTopHeader />}
-        <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
+        <Suspense fallback={<RouteSuspenseFallback />}>
+          <AnimatePresence mode="wait">
+            <Routes location={location} key={location.pathname}>
             {/* 1. Home Overview */}
             <Route
               path="/"
@@ -307,13 +321,18 @@ const AppLayout = () => {
             />
           </Routes>
         </AnimatePresence>
+        </Suspense>
 
         {/* 4. GLOBAL APPLICATION FOOTER & DEVELOPER CREDIT */}
         {!isPublicStandalone && <Footer />}
       </main>
 
-      {/* 4. UNIFIED CONVERSATIONAL AI ASSISTANT (INTEGRATES DISASTERCHAIN + WEATHERGPT) */}
-      {!isPublicStandalone && <GlobalVoiceAssistant />}
+      {/* 4. UNIFIED CONVERSATIONAL AI ASSISTANT (LAZY LOADED) */}
+      {!isPublicStandalone && (
+        <Suspense fallback={null}>
+          <GlobalVoiceAssistant />
+        </Suspense>
+      )}
 
       {/* 5. PERSISTENT EMERGENCY SOS MODAL */}
       <ModernSosModal
@@ -323,27 +342,35 @@ const AppLayout = () => {
       />
 
       {/* 6. MODALS FOR FIELD REPORTING & DESKTOP APP DOWNLOAD */}
-      <IncidentModal
-        isOpen={isIncidentOpen}
-        onClose={() => setIsIncidentOpen(false)}
-        onIncidentSubmitted={() => setRefreshCount((c) => c + 1)}
-      />
+      <Suspense fallback={null}>
+        {isIncidentOpen && (
+          <IncidentModal
+            isOpen={isIncidentOpen}
+            onClose={() => setIsIncidentOpen(false)}
+            onIncidentSubmitted={() => setRefreshCount((c) => c + 1)}
+          />
+        )}
 
-      <DesktopAppDownloadModal
-        isOpen={isAppModalOpen}
-        onClose={() => setIsAppModalOpen(false)}
-      />
+        {isAppModalOpen && (
+          <DesktopAppDownloadModal
+            isOpen={isAppModalOpen}
+            onClose={() => setIsAppModalOpen(false)}
+          />
+        )}
+      </Suspense>
 
       {/* 7. GLOBAL CITY / LOCATION SELECTOR MODAL */}
       <CitySelectorModal />
 
-      {/* 8. INTERACTIVE FIRST-VISIT ONBOARDING TOUR */}
-      {!isPublicStandalone && (
-        <OnboardingTour
-          isActive={showTour}
-          onComplete={() => setShowTour(false)}
-          onDismiss={() => setShowTour(false)}
-        />
+      {/* 8. OPTIONAL QUICK GUIDE */}
+      {!isPublicStandalone && showTour && (
+        <Suspense fallback={null}>
+          <OnboardingTour
+            isActive={showTour}
+            onComplete={() => setShowTour(false)}
+            onDismiss={() => setShowTour(false)}
+          />
+        </Suspense>
       )}
 
       {/* 9. PWA INSTALL & UPDATE PROMPTS */}

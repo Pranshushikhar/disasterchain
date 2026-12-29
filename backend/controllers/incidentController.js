@@ -55,15 +55,21 @@ exports.createIncident = async (req, res) => {
   try {
     const { title, type, category, description, location, latitude, longitude, severity, imageUrl, exif } = req.body;
 
-    const resolvedType = type || category;
-    if (!title || !resolvedType || !description || !location) {
+    const resolvedType = typeof (type || category) === 'string' ? (type || category).trim().slice(0, 80) : '';
+    const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 140) : '';
+    const cleanDesc = typeof description === 'string' ? description.trim().slice(0, 1500) : '';
+    const cleanLocation = typeof location === 'string' ? location.trim().slice(0, 200) : '';
+
+    if (!cleanTitle || !resolvedType || !cleanDesc || !cleanLocation) {
       return res.status(400).json({ success: false, message: 'Please provide title, hazard type, description, and location' });
     }
 
     const incidentId = `INC-${Math.floor(1000 + Math.random() * 9000)}`;
-    const hasValidCoords = latitude !== undefined && longitude !== undefined && latitude !== null && longitude !== null && latitude !== '' && longitude !== '' && !isNaN(Number(latitude)) && !isNaN(Number(longitude));
-    const effectiveLat = hasValidCoords ? Number(latitude) : null;
-    const effectiveLon = hasValidCoords ? Number(longitude) : null;
+    const parsedLat = latitude !== undefined && latitude !== null && latitude !== '' ? Number(latitude) : NaN;
+    const parsedLon = longitude !== undefined && longitude !== null && longitude !== '' ? Number(longitude) : NaN;
+    const hasValidCoords = Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90 && Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180;
+    const effectiveLat = hasValidCoords ? parsedLat : null;
+    const effectiveLon = hasValidCoords ? parsedLon : null;
 
     const { analyzeIncidentMedia, computePerceptualHash } = require('../services/aiMediaAnalysisService');
     const { findDuplicateIncidents } = require('../services/duplicateDetectionService');
@@ -78,7 +84,7 @@ exports.createIncident = async (req, res) => {
     }
 
     const duplicateCheck = findDuplicateIncidents(
-      { title, type: resolvedType, description, latitude: effectiveLat, longitude: effectiveLon, imageUrl },
+      { title: cleanTitle, type: resolvedType, description: cleanDesc, latitude: effectiveLat, longitude: effectiveLon, imageUrl },
       existingIncidents
     );
 
@@ -110,15 +116,15 @@ exports.createIncident = async (req, res) => {
       mediaAnalysisList.push(analysis);
     }
 
-    const reporterName = (req.user && req.user.name) ? req.user.name : (req.body.reporterName || 'Anonymous Student');
+    const reporterName = (req.user && req.user.name) ? req.user.name : (req.body.reporterName || 'Anonymous Reporter');
     const reportedBy = req.user ? (req.user.id || req.user._id) : null;
 
     const incidentDraft = {
       incidentId,
-      title,
+      title: cleanTitle,
       type: resolvedType,
-      description,
-      location,
+      description: cleanDesc,
+      location: cleanLocation,
       latitude: effectiveLat,
       longitude: effectiveLon,
       severity: severity || 'Medium',
@@ -188,9 +194,16 @@ exports.createIncident = async (req, res) => {
 exports.updateIncidentStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    const allowedStatuses = ['Pending', 'Received', 'Under Review', 'Under Verification', 'Verified', 'Officially Verified', 'Resolved', 'Rejected'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid incident status value' });
+    }
 
     if (isDbConnected()) {
-      const incident = await Incident.findByIdAndUpdate(req.params.id, { status }, { new: true });
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Invalid incident identifier' });
+      }
+      const incident = await Incident.findByIdAndUpdate(req.params.id, { status, updatedAt: Date.now() }, { new: true });
       if (!incident) {
         return res.status(404).json({ success: false, message: 'Incident not found' });
       }

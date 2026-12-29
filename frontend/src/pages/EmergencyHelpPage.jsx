@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Radio,
@@ -67,6 +67,8 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
   const [sosSubmitting, setSosSubmitting] = useState(false);
   const [sosReceipt, setSosReceipt] = useState(null);
   const [sosError, setSosError] = useState('');
+  const sosSubmitLockRef = useRef(false);
+  const draftClientIdRef = useRef(`SOS-FORM-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`);
 
   // Shared Operational Lists
   const [sosList, setSosList] = useState([]);
@@ -74,6 +76,14 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [usingCachedFeed, setUsingCachedFeed] = useState(false);
+
+  const formatTimestamp = (val) => {
+    if (!val) return null;
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return null;
+    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
 
   // Incidents filter & modals
   const [incidentFilter, setIncidentFilter] = useState('ALL');
@@ -99,9 +109,13 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
         fetchIncidents(),
         fetchAlerts(),
       ]);
-      setSosList(sosRes.status === 'fulfilled' && Array.isArray(sosRes.value) ? sosRes.value : []);
-      setIncidents(incRes.status === 'fulfilled' && Array.isArray(incRes.value) ? incRes.value : []);
-      setAlerts(altRes.status === 'fulfilled' && Array.isArray(altRes.value) ? altRes.value : []);
+      const sArr = sosRes.status === 'fulfilled' && Array.isArray(sosRes.value) ? sosRes.value : [];
+      const iArr = incRes.status === 'fulfilled' && Array.isArray(incRes.value) ? incRes.value : [];
+      const aArr = altRes.status === 'fulfilled' && Array.isArray(altRes.value) ? altRes.value : [];
+      setSosList(sArr);
+      setIncidents(iArr);
+      setAlerts(aArr);
+      setUsingCachedFeed(Boolean(sArr._isCached || iArr._isCached || aArr._isCached));
       if (sosRes.status === 'rejected' && incRes.status === 'rejected') {
         setLoadError('Unable to reach backend server right now. Direct emergency hotlines below remain available.');
       }
@@ -143,6 +157,7 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
 
   const handleSosSubmit = async (e) => {
     e.preventDefault();
+    if (sosSubmitLockRef.current || sosSubmitting) return;
     setSosError('');
     setSosReceipt(null);
 
@@ -151,7 +166,10 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
       return;
     }
 
+    const reqId = draftClientIdRef.current;
     const payload = {
+      requestId: reqId,
+      clientRequestId: reqId,
       name: sosForm.name.trim(),
       emergencyType: sosForm.emergencyType,
       severity: sosForm.severity,
@@ -167,28 +185,45 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
       const queued = offlineSyncService.enqueueEmergency('sos', payload);
       setSosReceipt({
         offline: true,
+        state: 'QUEUED_OFFLINE',
         queueId: queued?.queueId,
-        message: 'Device is offline. Your SOS request has been queued locally for retry when connectivity returns. Dial 112 immediately if telephone service is available.',
+        message: 'Saved locally in offline device queue — NOT yet received by DisasterChain servers. Manual confirmation will be required when reconnected. Dial 112 immediately if telephone service is available.',
       });
       return;
     }
 
+    sosSubmitLockRef.current = true;
     setSosSubmitting(true);
     try {
       const res = await createSosRequest(payload);
       const record = res.data || res;
       setSosReceipt({
         offline: false,
-        requestId: record.requestId || record._id || 'SOS-SUBMITTED',
+        state: 'CONFIRMED_BACKEND',
+        deduplicated: Boolean(res.deduplicated),
+        requestId: record.requestId || record._id || reqId,
         status: record.status || 'Pending',
+        submittedAt: record.createdAt || new Date().toISOString(),
       });
+      draftClientIdRef.current = `SOS-FORM-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
       setSosForm((prev) => ({ ...prev, description: '' }));
       loadEmergencyData();
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Server submission failed.';
-      setSosError(`${msg} Please dial 112 directly for urgent emergency response.`);
+      if (!err.response) {
+        const queued = offlineSyncService.enqueueEmergency('sos', payload);
+        setSosReceipt({
+          offline: true,
+          state: 'QUEUED_OFFLINE',
+          queueId: queued?.queueId,
+          message: 'Backend server unreachable — request saved locally in your offline emergency queue so it is not lost. Dial 112 directly if you have voice service.',
+        });
+      } else {
+        const msg = err.response?.data?.message || err.message || 'Server submission failed.';
+        setSosError(`${msg} Please dial 112 directly for urgent emergency response.`);
+      }
     } finally {
       setSosSubmitting(false);
+      sosSubmitLockRef.current = false;
     }
   };
 
@@ -256,6 +291,13 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
         </div>
       </div>
 
+      {usingCachedFeed && (
+        <div className="dc-honest-notice" role="status" style={{ background: '#FFFBEB', borderColor: '#FDE68A', color: '#92400E' }}>
+          <Info size={16} style={{ flexShrink: 0 }} />
+          <span>Displaying cached offline emergency data. Live records will refresh when connectivity returns.</span>
+        </div>
+      )}
+
       {/* Section Tabs */}
       <div className="dc-tabs-bar" role="tablist" aria-label="Emergency Help Sections">
         {[
@@ -319,9 +361,10 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
                     </div>
                   ) : (
                     <div>
-                      <strong>SOS Request Recorded — Reference: {sosReceipt.requestId}</strong>
+                      <strong>Accepted by DisasterChain Server — Reference: {sosReceipt.requestId}</strong>
                       <p style={{ margin: '4px 0 0', fontSize: '0.84rem' }}>
-                        Status: {sosReceipt.status}. Keep your phone line open for coordinator follow-up and dial 112 if danger is immediate.
+                        Backend Status: {sosReceipt.status}
+                        {sosReceipt.submittedAt ? ` · Logged ${formatTimestamp(sosReceipt.submittedAt)}` : ''}. Keep your phone available and dial 112 immediately for life-saving dispatch.
                       </p>
                     </div>
                   )}
@@ -548,7 +591,10 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
                         <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#0F172A' }}>
                           {s.emergencyType} · {s.requestId}
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: '#64748B' }}>{s.location}</div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                          {s.location}
+                          {formatTimestamp(s.updatedAt || s.createdAt) ? ` · ${formatTimestamp(s.updatedAt || s.createdAt)}` : ''}
+                        </div>
                       </div>
                       <span className={`badge ${s.status === 'Resolved' ? 'badge-success' : 'badge-warning'}`}>
                         {s.status}
@@ -637,8 +683,11 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
                       <p style={{ margin: '0 0 10px', fontSize: '0.84rem', color: '#475569', lineHeight: 1.45 }}>
                         {inc.description}
                       </p>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#64748B', borderTop: '1px solid #E2E8F0', paddingTop: '8px' }}>
-                        <span>{typeof inc.location === 'string' ? inc.location : inc.location?.address || 'Sector'}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#64748B', borderTop: '1px solid #E2E8F0', paddingTop: '8px', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>
+                          {typeof inc.location === 'string' ? inc.location : inc.location?.address || 'Sector'}
+                          {formatTimestamp(inc.updatedAt || inc.createdAt) ? ` · ${formatTimestamp(inc.updatedAt || inc.createdAt)}` : ''}
+                        </span>
                         <span style={{ color: '#0F2942', fontWeight: 600 }}>Inspect & Corroborate →</span>
                       </div>
                     </div>
@@ -691,7 +740,8 @@ export default function EmergencyHelpPage({ initialTab = 'sos' }) {
                       {a.message || a.description}
                     </p>
                     <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                      Sector: {a.location || 'Regional'} · Source: {a.source || 'Administrator Dispatch'}
+                      Sector: {a.location || 'Regional'} · Source: {a.source || 'Administrator Advisory'}
+                      {formatTimestamp(a.updatedAt || a.createdAt) ? ` · Updated ${formatTimestamp(a.updatedAt || a.createdAt)}` : ''}
                     </div>
                   </div>
                 ))

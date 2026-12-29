@@ -11,6 +11,11 @@ dotenv.config();
 mongoose.set('bufferCommands', false);
 
 const connectDB = require('./config/db');
+const { generalLimiter } = require('./middleware/rateLimiter');
+
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  console.warn('[SECURITY WARNING] JWT_SECRET is not set in production environment.');
+}
 
 const app = express();
 app.set('trust proxy', 1);
@@ -35,24 +40,29 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, curl, server-to-server)
+      // Allow requests with no origin (native mobile apps, Capacitor, curl, server-to-server)
       if (!origin) return callback(null, true);
       if (
         allowedOrigins.includes(origin) ||
         origin.endsWith('.pages.dev') ||
         origin.endsWith('.vercel.app') ||
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:') ||
+        origin.startsWith('capacitor://') ||
+        origin.startsWith('ionic://') ||
         process.env.NODE_ENV !== 'production'
       ) {
         return callback(null, true);
       }
-      return callback(null, true);
+      return callback(new Error('Origin not allowed by DisasterChain CORS policy'));
     },
     credentials: true,
   })
 );
 app.options('*', cors());
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
+app.use('/api', generalLimiter);
 
 // Health Check API
 app.get('/api/health', (req, res) => {
@@ -95,12 +105,19 @@ app.use((req, res) => {
   });
 });
 
-// Global Error Handler
+// Global Error Handler (avoid exposing internal stack/DB traces in production)
 app.use((err, req, res, next) => {
-  console.error('Unhandled Server Error:', err.stack);
-  res.status(500).json({
+  console.error('Unhandled Server Error:', err.stack || err.message);
+  if (err.message && err.message.includes('CORS policy')) {
+    return res.status(403).json({ success: false, message: err.message });
+  }
+  const statusCode = err.status || 500;
+  res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal Server Error',
+    message:
+      process.env.NODE_ENV === 'production' && statusCode >= 500
+        ? 'Internal Server Error'
+        : err.message || 'Internal Server Error',
   });
 });
 

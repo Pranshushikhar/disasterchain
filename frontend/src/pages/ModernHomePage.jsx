@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
@@ -14,6 +14,8 @@ import {
   CloudRain,
   Navigation,
   Activity,
+  Clock,
+  Info,
 } from 'lucide-react';
 import {
   fetchSosRequests,
@@ -27,30 +29,17 @@ import { useDCLocation } from '../context/LocationContext';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../i18n/i18n';
 import { translateWeatherConditionText } from '../utils/weatherUtils';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
-import L from 'leaflet';
 
-function MapRecenter({ center }) {
-  const map = useMap();
-  useEffect(() => {
-    if (center && center[0] != null && center[1] != null) {
-      map.setView(center, map.getZoom());
-    }
-  }, [center, map]);
-  return null;
+const HomeRegionMap = lazy(() =>
+  import(/* webpackChunkName: "home-region-map" */ '../components/HomeRegionMap')
+);
+
+function formatRelativeOrTime(dateValue) {
+  if (!dateValue) return null;
+  const d = new Date(dateValue);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-
-const createPinIcon = (color, size = 20) =>
-  L.divIcon({
-    className: 'dc-clean-leaflet-pin',
-    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #FFFFFF;box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  });
-
-const userPinIcon = createPinIcon('#0F2942', 18);
-const shelterPinIcon = createPinIcon('#0F766E', 18);
-const incidentPinIcon = createPinIcon('#DC2626', 16);
 
 export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }) {
   const navigate = useNavigate();
@@ -72,6 +61,8 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
   const [incidents, setIncidents] = useState([]);
   const [resources, setResources] = useState([]);
   const [dataLoading, setDataLoading] = useState(true);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [usingCachedData, setUsingCachedData] = useState(false);
   const [apiStatus, setApiStatus] = useState({
     sosOk: true,
     sheltersOk: true,
@@ -116,11 +107,19 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
       fetchResources(),
     ]).then(([sosRes, shelterRes, alertRes, incRes, resRes]) => {
       if (!isMounted) return;
-      setSosRequests(sosRes.status === 'fulfilled' && Array.isArray(sosRes.value) ? sosRes.value : []);
-      setShelters(shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value) ? shelterRes.value : []);
-      setAlerts(alertRes.status === 'fulfilled' && Array.isArray(alertRes.value) ? alertRes.value : []);
-      setIncidents(incRes.status === 'fulfilled' && Array.isArray(incRes.value) ? incRes.value : []);
-      setResources(resRes.status === 'fulfilled' && Array.isArray(resRes.value) ? resRes.value : []);
+      const sosArr = sosRes.status === 'fulfilled' && Array.isArray(sosRes.value) ? sosRes.value : [];
+      const shArr = shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value) ? shelterRes.value : [];
+      const alArr = alertRes.status === 'fulfilled' && Array.isArray(alertRes.value) ? alertRes.value : [];
+      const inArr = incRes.status === 'fulfilled' && Array.isArray(incRes.value) ? incRes.value : [];
+      const reArr = resRes.status === 'fulfilled' && Array.isArray(resRes.value) ? resRes.value : [];
+
+      setSosRequests(sosArr);
+      setShelters(shArr);
+      setAlerts(alArr);
+      setIncidents(inArr);
+      setResources(reArr);
+      setUsingCachedData(Boolean(sosArr._isCached || shArr._isCached || alArr._isCached || inArr._isCached));
+      setLastSyncedAt(new Date());
       setApiStatus({
         sosOk: sosRes.status === 'fulfilled',
         sheltersOk: shelterRes.status === 'fulfilled',
@@ -319,13 +318,17 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
           <div style={{ flex: '1 1 300px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
               <span className="badge badge-critical">{primaryAlert.severity || 'ALERT'}</span>
+              <span className="badge badge-info">Official Advisory</span>
               {primaryAlert.location && (
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#7F1D1D' }}>
                   Sector: {primaryAlert.location}
                 </span>
               )}
               <span style={{ fontSize: '0.75rem', color: '#991B1B' }}>
-                {primaryAlert.source || 'Backend Alert Registry'}
+                Source: {primaryAlert.source || 'DisasterChain Admin Alert'}
+                {formatRelativeOrTime(primaryAlert.updatedAt || primaryAlert.createdAt)
+                  ? ` · Updated ${formatRelativeOrTime(primaryAlert.updatedAt || primaryAlert.createdAt)}`
+                  : ''}
               </span>
             </div>
             <div style={{ fontSize: '1.02rem', fontWeight: 700, color: '#7F1D1D' }}>
@@ -467,6 +470,15 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
       <section className="dc-home-main-grid">
         {/* LEFT COLUMN: MAP OVERVIEW + RECENT INCIDENTS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {usingCachedData && (
+            <div className="dc-honest-notice" role="status" style={{ background: '#FFFBEB', borderColor: '#FDE68A', color: '#92400E' }}>
+              <Info size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <span>
+                Showing cached operational snapshot from device storage because live network synchronization is degraded.
+              </span>
+            </div>
+          )}
+
           {/* Regional Map Overview */}
           <div className="dc-panel-card dc-map-preview-wrap dc-home-map-card">
             <div className="dc-panel-card-header">
@@ -476,7 +488,8 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
                   <span>{t('map.regionalMap', 'Regional Map & Sector Overview')}</span>
                 </h2>
                 <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
-                  {coords.lat.toFixed(4)}°N, {coords.lon.toFixed(4)}°E · Showing real backend shelter & incident coordinates
+                  {coords.lat.toFixed(4)}°N, {coords.lon.toFixed(4)}°E · OpenStreetMap ·{' '}
+                  {lastSyncedAt ? `Updated ${formatRelativeOrTime(lastSyncedAt)}` : 'Syncing live data...'}
                 </span>
               </div>
               <button
@@ -489,61 +502,23 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
               </button>
             </div>
 
-            <div className="dc-map-preview-leaflet-box" style={{ height: '270px' }}>
-              <MapContainer
-                center={[coords.lat, coords.lon]}
-                zoom={12}
-                scrollWheelZoom={false}
-                className="dc-clean-map-canvas"
-              >
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  maxZoom={18}
-                />
-                <MapRecenter center={[coords.lat, coords.lon]} />
-
-                <Marker position={[coords.lat, coords.lon]} icon={userPinIcon}>
-                  <Popup>
-                    <strong>Active Location</strong>
-                    <div style={{ fontSize: '0.8rem', color: '#475569' }}>{locationName}</div>
-                  </Popup>
-                </Marker>
-
-                {shelters.slice(0, 8).map((s, idx) => {
-                  const sLat = Number(s.latitude);
-                  const sLon = Number(s.longitude);
-                  if (isNaN(sLat) || isNaN(sLon)) return null;
-                  return (
-                    <Marker key={s._id || `s-${idx}`} position={[sLat, sLon]} icon={shelterPinIcon}>
-                      <Popup>
-                        <strong>{s.name}</strong>
-                        <div style={{ fontSize: '0.78rem', color: '#475569' }}>{s.address}</div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0F766E', marginTop: '4px' }}>
-                          Available: {Math.max(0, (s.capacity || 0) - (s.occupancy || 0))} beds
-                        </div>
-                      </Popup>
-                    </Marker>
-                  );
-                })}
-
-                {incidents.slice(0, 8).map((inc, idx) => {
-                  const iLat = Number(inc.latitude ?? inc.location?.coordinates?.[1]);
-                  const iLon = Number(inc.longitude ?? inc.location?.coordinates?.[0]);
-                  if (isNaN(iLat) || isNaN(iLon)) return null;
-                  return (
-                    <Marker key={inc._id || `inc-${idx}`} position={[iLat, iLon]} icon={incidentPinIcon}>
-                      <Popup>
-                        <strong>{inc.title}</strong>
-                        <div style={{ fontSize: '0.76rem', color: '#B91C1C', fontWeight: 600 }}>
-                          {inc.verificationStatus || inc.status || 'Submitted'} · {inc.severity}
-                        </div>
-                      </Popup>
-                    </Marker>
-                  );
-                })}
-              </MapContainer>
-            </div>
+            <Suspense
+              fallback={
+                <div
+                  className="dc-map-preview-leaflet-box"
+                  style={{ height: '270px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem', color: '#64748B', background: '#F8FAFC' }}
+                >
+                  Loading interactive map layers...
+                </div>
+              }
+            >
+              <HomeRegionMap
+                coords={coords}
+                locationName={locationName}
+                shelters={shelters}
+                incidents={incidents}
+              />
+            </Suspense>
           </div>
 
           {/* Recent Incidents Feed (Genuine API records with clear verification badge) */}
@@ -604,11 +579,12 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
                         </div>
                         <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
                           {typeof inc.location === 'string' ? inc.location : inc.location?.address || 'Sector Logged'} · {inc.type || inc.category || 'Incident'}
+                          {formatRelativeOrTime(inc.updatedAt || inc.createdAt) ? ` · ${formatRelativeOrTime(inc.updatedAt || inc.createdAt)}` : ''}
                         </div>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: 0 }}>
                         <span className={`badge ${isVerified ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '0.68rem' }}>
-                          {isVerified ? 'Verified' : 'User Submitted'}
+                          {isVerified ? 'Verified' : 'Community (Unverified)'}
                         </span>
                         <span style={{ fontSize: '0.72rem', color: '#64748B' }}>{inc.severity || 'Moderate'}</span>
                       </div>
@@ -650,9 +626,14 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
                 </div>
               ) : (
                 shelters.slice(0, 3).map((s) => {
-                  const openBeds = Math.max(0, (Number(s.capacity) || 0) - (Number(s.occupancy) || 0));
-                  const lat = Number(s.latitude) || 28.6139;
-                  const lon = Number(s.longitude) || 77.2090;
+                  const hasCap = s.capacity != null && Number(s.capacity) > 0;
+                  const openBeds = hasCap ? Math.max(0, Number(s.capacity) - (Number(s.occupancy) || 0)) : null;
+                  const hasCoords =
+                    s.latitude != null &&
+                    s.longitude != null &&
+                    !isNaN(Number(s.latitude)) &&
+                    !isNaN(Number(s.longitude));
+                  const updatedStr = formatRelativeOrTime(s.updatedAt || s.createdAt);
                   return (
                     <div
                       key={s._id}
@@ -670,25 +651,29 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0F172A' }}>{s.name}</div>
                         <div style={{ fontSize: '0.76rem', color: '#64748B' }}>{s.address}</div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: openBeds > 0 ? '#0F766E' : '#B91C1C', marginTop: '3px' }}>
-                          {openBeds > 0 ? `${openBeds} beds open` : 'Full'} · Status: {s.status || 'Open'}
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: openBeds === 0 ? '#B91C1C' : '#0F766E', marginTop: '3px' }}>
+                          {hasCap ? (openBeds > 0 ? `${openBeds} beds open` : 'Full') : 'Capacity unreported'} · Status: {s.status || 'Reported'}
+                          {updatedStr ? ` · Updated ${updatedStr}` : ''}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
                         {s.phone && (
-                          <a href={`tel:${s.phone}`} className="btn btn-outline btn-sm" title={`Call ${s.name}`}>
+                          <a href={`tel:${s.phone}`} className="btn btn-outline btn-sm" title={`Call ${s.name}`} aria-label={`Call ${s.name}`}>
                             <PhoneCall size={13} />
                           </a>
                         )}
-                        <a
-                          href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-outline btn-sm"
-                          title="Directions"
-                        >
-                          <Navigation size={13} />
-                        </a>
+                        {hasCoords && (
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${Number(s.latitude)},${Number(s.longitude)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-outline btn-sm"
+                            title={`Directions to ${s.name}`}
+                            aria-label={`Directions to ${s.name}`}
+                          >
+                            <Navigation size={13} />
+                          </a>
+                        )}
                       </div>
                     </div>
                   );

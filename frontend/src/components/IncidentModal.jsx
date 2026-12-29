@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createIncident } from '../services/api';
+import offlineSyncService from '../services/offlineSyncService';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../i18n/i18n';
 import { useDCLocation } from '../context/LocationContext';
@@ -9,6 +10,7 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { coords: activeCoords, locationName: activeLocationName } = useDCLocation();
+  const submitLockRef = useRef(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -30,6 +32,7 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
 
   useEffect(() => {
     if (isOpen) {
+      submitLockRef.current = false;
       setFormData((prev) => ({
         ...prev,
         location: prev.location || activeLocationName || '',
@@ -41,6 +44,15 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
       setSubmittedIncident(null);
     }
   }, [isOpen, user, activeCoords, activeLocationName]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -78,6 +90,7 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || loading) return;
     setErrorMessage('');
 
     if (!formData.title.trim()) return setErrorMessage('Please provide an incident headline.');
@@ -86,21 +99,36 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
     }
     if (!formData.location.trim()) return setErrorMessage('Please specify the location or detect GPS.');
 
+    submitLockRef.current = true;
     setLoading(true);
 
-    try {
-      const payload = {
-        title: formData.title.trim(),
-        type: formData.type,
-        description: formData.description.trim(),
-        location: formData.location.trim(),
-        latitude: formData.latitude != null && !isNaN(Number(formData.latitude)) ? Number(formData.latitude) : null,
-        longitude: formData.longitude != null && !isNaN(Number(formData.longitude)) ? Number(formData.longitude) : null,
-        severity: formData.severity,
-        imageUrl: formData.imageUrl.trim(),
-        reporterName: user?.name || formData.reporterName.trim() || 'Anonymous Student',
-      };
+    const payload = {
+      title: formData.title.trim(),
+      type: formData.type,
+      description: formData.description.trim(),
+      location: formData.location.trim(),
+      latitude: formData.latitude != null && !isNaN(Number(formData.latitude)) ? Number(formData.latitude) : null,
+      longitude: formData.longitude != null && !isNaN(Number(formData.longitude)) ? Number(formData.longitude) : null,
+      severity: formData.severity,
+      imageUrl: formData.imageUrl.trim(),
+      reporterName: user?.name || formData.reporterName.trim() || 'Citizen Reporter',
+    };
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const queued = offlineSyncService.enqueueEmergency('incident', payload);
+      setSubmittedIncident({
+        ...payload,
+        incidentId: queued?.queueId || 'OFFLINE-QUEUED',
+        status: 'Queued Offline (Device Only)',
+        isOfflineQueued: true,
+      });
+      setLoading(false);
+      submitLockRef.current = false;
+      if (onIncidentSubmitted) onIncidentSubmitted(payload);
+      return;
+    }
+
+    try {
       const res = await createIncident(payload);
       const newInc = res.data || res;
       setSubmittedIncident(newInc);
@@ -109,10 +137,20 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
         onIncidentSubmitted(newInc);
       }
     } catch (err) {
-      console.error('Error reporting hazard incident:', err);
-      setErrorMessage(err.response?.data?.message || err.message || 'Failed to submit incident report to server.');
+      if (!err.response) {
+        const queued = offlineSyncService.enqueueEmergency('incident', payload);
+        setSubmittedIncident({
+          ...payload,
+          incidentId: queued?.queueId || 'OFFLINE-QUEUED',
+          status: 'Queued Offline (Will Sync When Online)',
+          isOfflineQueued: true,
+        });
+      } else {
+        setErrorMessage(err.response?.data?.message || err.message || 'Failed to submit incident report to server.');
+      }
     } finally {
       setLoading(false);
+      submitLockRef.current = false;
     }
   };
 
@@ -123,7 +161,7 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
   };
 
   return (
-    <div className="modal-overlay" onClick={handleResetAndClose}>
+    <div className="modal-overlay" onClick={handleResetAndClose} role="dialog" aria-modal="true" aria-labelledby="dc-incident-modal-title">
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px', padding: '1.75rem' }}>
         {submittedIncident ? (
           /* Incident Confirmation Screen */
@@ -133,28 +171,32 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
                 width: '68px',
                 height: '68px',
                 borderRadius: '50%',
-                background: 'rgba(16, 185, 129, 0.15)',
-                border: '2px solid #10b981',
+                background: submittedIncident.isOfflineQueued ? '#FEF3C7' : '#ECFDF5',
+                border: `2px solid ${submittedIncident.isOfflineQueued ? '#B45309' : '#0F766E'}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 margin: '0 auto 1.25rem',
-                color: '#10b981',
+                color: submittedIncident.isOfflineQueued ? '#B45309' : '#0F766E',
               }}
             >
-              <Icon name="check-circle" size={36} color="#10b981" />
+              <Icon name={submittedIncident.isOfflineQueued ? 'clock' : 'check-circle'} size={36} color={submittedIncident.isOfflineQueued ? '#B45309' : '#0F766E'} />
             </div>
 
             <span className="badge badge-warning" style={{ fontSize: '0.8rem', padding: '0.35rem 0.85rem', fontFamily: 'var(--font-mono)', marginBottom: '0.5rem' }}>
-              INCIDENT TICKET: {submittedIncident.incidentId || 'INC-LOGGED'}
+              {submittedIncident.isOfflineQueued ? 'LOCAL QUEUE ID' : 'INCIDENT TICKET'}: {submittedIncident.incidentId || 'INC-LOGGED'}
             </span>
 
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--dc-text, #1E2725)', marginBottom: '0.35rem' }}>
-              {t('incidents.loggedSuccess', 'Hazard Incident Successfully Logged')}
+            <h2 id="dc-incident-modal-title" style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--dc-text, #1E2725)', marginBottom: '0.35rem' }}>
+              {submittedIncident.isOfflineQueued
+                ? 'Incident Saved to Offline Queue'
+                : t('incidents.loggedSuccess', 'Incident Submitted to DisasterChain Backend')}
             </h2>
 
             <p style={{ color: 'var(--dc-text-secondary, #65706B)', fontSize: '0.88rem', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-              {t('incidents.loggedDesc', 'Your report has been queued on the crisis response triage board. Safety responders and facility teams have been notified.')}
+              {submittedIncident.isOfflineQueued
+                ? 'Your device is offline or the backend is unreachable. This report is saved locally and will automatically sync when connectivity returns.'
+                : 'Accepted by DisasterChain backend and marked as Community Report (Unverified) pending moderator/responder verification.'}
             </p>
 
             <div
@@ -217,14 +259,16 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
                   <Icon name="warning" size={22} color="#f59e0b" />
                 </div>
                 <div>
-                  <h2 style={{ fontSize: '1.3rem', fontWeight: 800 }}>{t('incidents.reportIncident', 'Report Campus Hazard / Incident')}</h2>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t('incidents.reportSubtitle', 'Notify safety dispatch teams and log hazard ticket')}</div>
+                  <h2 id="dc-incident-modal-title" style={{ fontSize: '1.3rem', fontWeight: 800 }}>{t('incidents.reportIncident', 'Report Hazard / Incident')}</h2>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t('incidents.reportSubtitle', 'Submitted as Community Report pending verification')}</div>
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={handleResetAndClose}
                 className="btn btn-ghost"
+                aria-label="Close incident form"
                 style={{ padding: '0.4rem', color: 'var(--text-muted)' }}
               >
                 <Icon name="close" size={20} />
@@ -288,10 +332,10 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
                     value={formData.severity}
                     onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
                   >
-                    <option value="Low">🟢 Low ({t('common.low', 'Low')})</option>
-                    <option value="Medium">🟡 Medium ({t('common.medium', 'Medium')})</option>
-                    <option value="High">🟠 High ({t('common.high', 'High')})</option>
-                    <option value="Critical">🔴 Critical ({t('common.critical', 'Critical')})</option>
+                    <option value="Low">Low ({t('common.low', 'Low')})</option>
+                    <option value="Medium">Medium ({t('common.medium', 'Medium')})</option>
+                    <option value="High">High ({t('common.high', 'High')})</option>
+                    <option value="Critical">Critical ({t('common.critical', 'Critical')})</option>
                   </select>
                 </div>
               </div>
@@ -315,15 +359,15 @@ const IncidentModal = ({ isOpen, onClose, onIncidentSubmitted }) => {
                     type="button"
                     onClick={handleDetectLocation}
                     disabled={detectingGps}
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-outline btn-sm"
                     style={{
                       fontSize: '0.74rem',
                       padding: '0.25rem 0.65rem',
-                      borderColor: gpsStatus === 'detected' ? '#10b981' : 'rgba(99, 102, 241, 0.4)',
-                      color: gpsStatus === 'detected' ? '#34d399' : '#a5b4fc',
+                      borderColor: gpsStatus === 'detected' ? '#0F766E' : '#CBD5E1',
+                      color: gpsStatus === 'detected' ? '#0F766E' : '#0F2942',
                     }}
                   >
-                    <Icon name="map-pin" size={13} color={gpsStatus === 'detected' ? '#10b981' : '#818cf8'} />
+                    <Icon name="map-pin" size={13} color={gpsStatus === 'detected' ? '#0F766E' : '#0F2942'} />
                     <span>{detectingGps ? t('emergency.detectingGps', 'Detecting GPS...') : gpsStatus === 'detected' ? `GPS Locked \u2713` : t('emergency.detectGps', 'Auto-Detect GPS')}</span>
                   </button>
                 </div>

@@ -33,13 +33,14 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
   return (
     <div
       className="dc-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dc-desktop-modal-title"
       style={{
         position: 'fixed',
         inset: 0,
         zIndex: 9999,
-        background: 'rgba(9, 10, 9, 0.82)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
+        background: 'rgba(15, 41, 66, 0.55)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -52,16 +53,15 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
       <div
         className="dc-modal-dialog"
         style={{
-          background: '#121312',
-          border: '1px solid #282A26',
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
           borderRadius: '12px',
           width: '100%',
           maxWidth: '680px',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04)',
+          boxShadow: 'var(--shadow-lg)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          animation: 'fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
         {/* Header Bar */}
@@ -71,43 +71,43 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '1.25rem 1.5rem',
-            borderBottom: '1px solid #1E201D',
-            background: '#151614',
+            borderBottom: '1px solid #E2E8F0',
+            background: '#F8FAFC',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div
               style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '6px',
-                background: 'rgba(217, 107, 53, 0.12)',
-                border: '1px solid rgba(217, 107, 53, 0.3)',
+                width: '34px',
+                height: '34px',
+                borderRadius: '8px',
+                background: '#EEF2FF',
+                border: '1px solid #C7D2FE',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Icon name="shield-check" size={17} color="#D96B35" />
+              <Icon name="shield-check" size={18} color="#0F2942" />
             </div>
             <div>
               <div
                 style={{
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.66rem',
-                  letterSpacing: '0.08em',
-                  color: '#D96B35',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  fontSize: '0.68rem',
+                  letterSpacing: '0.06em',
+                  color: '#0F766E',
                   fontWeight: 700,
                 }}
               >
-                {t('desktopApp.nativeDistribution', 'DISASTERCHAIN · NATIVE DISTRIBUTION')}
+                {t('desktopApp.nativeDistribution', 'DISASTERCHAIN · MOBILE COMPANION')}
               </div>
               <h2
+                id="dc-desktop-modal-title"
                 style={{
-                  fontFamily: 'Newsreader, Georgia, serif',
-                  fontSize: '1.2rem',
-                  fontWeight: 600,
-                  color: '#F7F4ED',
+                  fontSize: '1.15rem',
+                  fontWeight: 700,
+                  color: '#0F172A',
                   margin: 0,
                 }}
               >
@@ -121,17 +121,16 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
             onClick={onClose}
             aria-label={t('desktopApp.closeModal', 'Close modal')}
             style={{
-              background: 'transparent',
-              border: '1px solid #282A26',
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
               borderRadius: '6px',
-              color: '#A49F93',
+              color: '#334155',
               width: '32px',
               height: '32px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'all 0.15s ease',
             }}
           >
             ✕
@@ -143,7 +142,7 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
           style={{
             padding: '1.5rem',
             display: 'grid',
-            gridTemplateColumns: '1.2fr 0.9fr',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
             gap: '1.5rem',
             alignItems: 'center',
           }}
@@ -153,23 +152,24 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
             <div>
               <span
                 style={{
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.62rem',
-                  color: '#7A756D',
-                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  fontSize: '0.68rem',
+                  color: '#475569',
+                  letterSpacing: '0.05em',
+                  fontWeight: 700,
                 }}
               >
-                CIVIL RESILIENCE INSTRUMENT
+                OFFLINE & FIELD COMPANION
               </span>
               <p
                 style={{
                   fontSize: '0.88rem',
-                  color: '#E6E1D6',
+                  color: '#334155',
                   lineHeight: 1.5,
                   margin: '0.35rem 0 0 0',
                 }}
               >
-                {t('desktopApp.androidDesc', 'Built for the moments when a browser isn\'t enough. Provides direct hardware telemetry, background life-safety push alerts, tactical offline mesh maps, and one-tap SOS emergency routing.')}
+                {t('desktopApp.androidDesc', 'Install the Android companion package for device GPS capture, cached safety guides, and local SOS request drafting.')}
               </p>
             </div>
 
@@ -177,11 +177,12 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               <span
                 style={{
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.6rem',
-                  color: '#7A756D',
-                  letterSpacing: '0.05em',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  fontSize: '0.66rem',
+                  color: '#475569',
+                  letterSpacing: '0.04em',
                   textTransform: 'uppercase',
+                  fontWeight: 700,
                 }}
               >
                 Included Emergency Modules:
@@ -191,11 +192,11 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
                   <span
                     key={cap.id}
                     style={{
-                      fontFamily: 'JetBrains Mono, monospace',
-                      fontSize: '0.62rem',
-                      background: '#1A1C19',
-                      border: '1px solid #2A2D28',
-                      color: '#C7C2B6',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      fontSize: '0.68rem',
+                      background: '#F1F5F9',
+                      border: '1px solid #CBD5E1',
+                      color: '#0F2942',
                       padding: '3px 7px',
                       borderRadius: '4px',
                     }}
@@ -212,27 +213,11 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
                 type="button"
                 onClick={handleDownload}
                 id="desktop-modal-download-apk-btn"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  background: '#D96B35',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '10px 18px',
-                  fontWeight: 600,
-                  fontSize: '0.84rem',
-                  fontFamily: 'JetBrains Mono, monospace',
-                  cursor: 'pointer',
-                  letterSpacing: '0.02em',
-                  boxShadow: '0 2px 10px rgba(217, 107, 53, 0.3)',
-                  transition: 'background 0.15s ease',
-                }}
+                className="btn btn-primary"
+                style={{ width: '100%', justifyContent: 'center' }}
               >
                 <Icon name="download" size={16} color="#FFFFFF" />
-                <span>{t('desktopApp.downloadApk', 'DOWNLOAD APK DIRECTLY')}</span>
+                <span>{t('desktopApp.downloadApk', 'DOWNLOAD APK PACKAGE')}</span>
               </button>
 
               <div
@@ -240,13 +225,13 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  fontFamily: 'JetBrains Mono, monospace',
-                  fontSize: '0.64rem',
-                  color: '#7A756D',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  fontSize: '0.68rem',
+                  color: '#64748B',
                 }}
               >
                 <span>Android 8.0+ · v{NATIVE_APP_CONFIG.version}</span>
-                <span>SHA-signed EAS Preview</span>
+                <span>Preview Build</span>
               </div>
             </div>
           </div>
@@ -261,17 +246,19 @@ export default function DesktopAppDownloadModal({ isOpen, onClose }) {
         <div
           style={{
             padding: '0.75rem 1.5rem',
-            background: '#0E0F0E',
-            borderTop: '1px solid #1E201D',
+            background: '#F8FAFC',
+            borderTop: '1px solid #E2E8F0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            fontSize: '0.68rem',
-            color: '#7A756D',
+            flexWrap: 'wrap',
+            gap: '8px',
+            fontSize: '0.72rem',
+            color: '#475569',
           }}
         >
           <span>Package: {NATIVE_APP_CONFIG.packageName}</span>
-          <span>Expo / React Native Native Build</span>
+          <span>Capacitor Android Wrapper</span>
         </div>
       </div>
     </div>

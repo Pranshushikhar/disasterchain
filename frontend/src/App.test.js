@@ -346,15 +346,17 @@ describe('DisasterChain Core Smoke Tests', () => {
       expect(content.includes('dc-admin-portal-page')).toBe(true);
     });
 
-    it('verifies BlockchainReceiptModal uses warm parchment and forest-green tokens instead of dark navy', () => {
+    it('verifies BlockchainReceiptModal uses clean light tokens and discloses prototype SHA-256 scope honestly', () => {
       const fs = require('fs');
       const path = require('path');
       const modalPath = path.join(__dirname, 'components', 'BlockchainReceiptModal.jsx');
       const content = fs.readFileSync(modalPath, 'utf8');
 
       expect(content.includes('rgba(11, 18, 34, 0.95)')).toBe(false);
-      expect(content.includes('var(--dc-surface-2, #EFE9DC)')).toBe(true);
-      expect(content.includes('var(--dc-forest, #263F35)')).toBe(true);
+      expect(content.includes('TXN-881204')).toBe(false);
+      expect(content.includes('0xa41c7b89')).toBe(false);
+      expect(content.includes('DisasterLedger.sol')).toBe(true);
+      expect(content.includes('var(--dc-surface-2, #F8FAFC)')).toBe(true);
     });
 
     it('verifies StatCard uses warm parchment and forest-green tokens', () => {
@@ -463,6 +465,32 @@ describe('DisasterChain Core Smoke Tests', () => {
       expect(content.includes('verifyBlockchainIntegrity')).toBe(true);
       expect(content.includes('requestAdminConfirmation')).toBe(true);
       expect(content.includes('dc-admin-confirm-title')).toBe(true);
+    });
+
+    it('verifies route-based code splitting and lazy locale bundles in App.js and i18n.js', () => {
+      const fs = require('fs');
+      const path = require('path');
+      const appContent = fs.readFileSync(path.join(__dirname, 'App.js'), 'utf8');
+      const i18nContent = fs.readFileSync(path.join(__dirname, 'i18n', 'i18n.js'), 'utf8');
+
+      expect(appContent.includes('lazy(')).toBe(true);
+      expect(appContent.includes('<Suspense')).toBe(true);
+      expect(appContent.includes('dc-skip-link')).toBe(true);
+      expect(i18nContent.includes('LOCALE_LOADERS')).toBe(true);
+      expect(i18nContent.includes('loadLocale')).toBe(true);
+    });
+
+    it('verifies emergency SOS and Incident forms prevent duplicates and handle offline queuing', () => {
+      const fs = require('fs');
+      const path = require('path');
+      const sosContent = fs.readFileSync(path.join(__dirname, 'components', 'ModernSosModal.jsx'), 'utf8');
+      const incContent = fs.readFileSync(path.join(__dirname, 'components', 'IncidentModal.jsx'), 'utf8');
+
+      expect(sosContent.includes('submitLockRef')).toBe(true);
+      expect(sosContent.includes('clientRequestIdRef')).toBe(true);
+      expect(sosContent.includes('aria-modal="true"')).toBe(true);
+      expect(incContent.includes('submitLockRef')).toBe(true);
+      expect(incContent.includes('offlineSyncService.enqueueEmergency')).toBe(true);
     });
   });
 });

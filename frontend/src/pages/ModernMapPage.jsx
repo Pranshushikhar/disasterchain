@@ -52,6 +52,12 @@ export default function ModernMapPage() {
     }
   }, [coords]);
 
+  const formatUpdated = (val) => {
+    if (!val) return null;
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -74,6 +80,8 @@ export default function ModernMapPage() {
                 title: a.name || a.areaName || 'Hazard Zone',
                 severity: a.severity || 'Moderate',
                 location: a.location || a.district || a.name,
+                source: a.source || 'Authority Zone Record',
+                updatedAt: a.updatedAt || a.createdAt || null,
                 coords: [lat, lon],
                 description: a.description || 'Affected hazard zone recorded by disaster authorities.',
               };
@@ -97,6 +105,8 @@ export default function ModernMapPage() {
                 title: inc.title || 'Reported Incident',
                 severity: inc.severity || 'Moderate',
                 status: inc.verificationStatus || inc.status || 'Submitted',
+                source: inc.verificationStatus === 'Officially Verified' ? 'Verified Incident Record' : 'Community Report (Unverified)',
+                updatedAt: inc.updatedAt || inc.createdAt || null,
                 location: typeof inc.location === 'string' ? inc.location : inc.location?.address || 'Sector',
                 coords: [lat, lon],
                 description: inc.description || 'Incident report filed via DisasterChain.',
@@ -119,8 +129,13 @@ export default function ModernMapPage() {
                 id: sh._id || `sh-${idx}`,
                 type: 'shelter',
                 title: sh.name,
-                status: sh.status || 'Open',
-                capacity: `${Math.max(0, (sh.capacity || 0) - (sh.occupancy || 0))} / ${sh.capacity || 0} open`,
+                status: sh.status || 'Reported',
+                source: 'Shelter Directory',
+                updatedAt: sh.updatedAt || sh.createdAt || null,
+                capacity:
+                  sh.capacity != null && Number(sh.capacity) > 0
+                    ? `${Math.max(0, Number(sh.capacity) - (Number(sh.occupancy) || 0))} / ${sh.capacity} open`
+                    : 'Capacity unreported',
                 location: sh.address,
                 coords: [lat, lon],
                 description: Array.isArray(sh.facilities) ? sh.facilities.join(', ') : 'Emergency shelter facility',
@@ -188,8 +203,8 @@ export default function ModernMapPage() {
         ))}
       </div>
 
-      {/* Map Viewport */}
-      <div className="dc-panel-card" style={{ position: 'relative', height: '520px', overflow: 'hidden' }}>
+      {/* Map Viewport (Responsive height so mobile screens still allow scrolling & quick exit) */}
+      <div className="dc-panel-card" style={{ position: 'relative', height: 'clamp(320px, 58vh, 520px)', overflow: 'hidden' }}>
         <MapContainer center={center} zoom={12} style={{ width: '100%', height: '100%' }}>
           <ChangeView center={center} zoom={12} />
           <TileLayer
@@ -246,12 +261,16 @@ export default function ModernMapPage() {
               <span className={`badge ${selectedEntity.type === 'shelter' ? 'badge-success' : selectedEntity.type === 'hazard' ? 'badge-critical' : 'badge-warning'}`}>
                 {selectedEntity.type.toUpperCase()}
               </span>
-              <button type="button" onClick={() => setSelectedEntity(null)} className="btn btn-ghost btn-sm" style={{ padding: '2px' }}>
+              <button type="button" onClick={() => setSelectedEntity(null)} className="btn btn-ghost btn-sm" aria-label="Close details" style={{ padding: '4px' }}>
                 <X size={16} />
               </button>
             </div>
             <h3 style={{ margin: '0 0 4px', fontSize: '1rem', fontWeight: 700, color: '#0F172A' }}>{selectedEntity.title}</h3>
-            <p style={{ margin: '0 0 10px', fontSize: '0.82rem', color: '#475569' }}>{selectedEntity.description}</p>
+            <p style={{ margin: '0 0 6px', fontSize: '0.82rem', color: '#475569' }}>{selectedEntity.description}</p>
+            <div style={{ fontSize: '0.75rem', color: '#64748B', marginBottom: '10px' }}>
+              Source: {selectedEntity.source || 'Backend Data'}
+              {formatUpdated(selectedEntity.updatedAt) ? ` · Updated ${formatUpdated(selectedEntity.updatedAt)}` : ''}
+            </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <a
                 href={`https://www.google.com/maps/dir/?api=1&destination=${selectedEntity.coords[0]},${selectedEntity.coords[1]}`}

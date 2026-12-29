@@ -6,6 +6,42 @@ const memoryStore = require('../config/memoryStore');
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
 
+const ALLOWED_SEVERITIES = ['Critical', 'High', 'Medium', 'Low'];
+
+const normalizeSeverity = (val) => {
+  if (!val || typeof val !== 'string') return 'High';
+  const found = ALLOWED_SEVERITIES.find((s) => s.toLowerCase() === val.trim().toLowerCase());
+  return found || 'High';
+};
+
+const parseCoord = (val, min, max) => {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < min || num > max) return null;
+  return num;
+};
+
+const maskContactValue = (val) => {
+  if (!val || typeof val !== 'string') return 'Protected';
+  const trimmed = val.trim();
+  if (trimmed.length <= 4) return '****';
+  return `${'*'.repeat(Math.min(8, trimmed.length - 4))}${trimmed.slice(-4)}`;
+};
+
+const sanitizeSosForViewer = (doc, viewer) => {
+  const obj = typeof doc?.toObject === 'function' ? doc.toObject() : { ...doc };
+  const role = viewer?.role;
+  const isStaff = role === 'admin' || role === 'responder';
+  const isOwner =
+    viewer &&
+    obj.reportedBy &&
+    String(obj.reportedBy) === String(viewer._id || viewer.id);
+  if (!isStaff && !isOwner) {
+    obj.contact = maskContactValue(obj.contact);
+  }
+  return obj;
+};
+
 // @desc    Get all SOS requests
 // @route   GET /api/sos
 // @access  Public
@@ -18,27 +54,30 @@ exports.getSosRequests = async (req, res) => {
       if (status) query.status = status;
       if (severity) query.severity = severity;
       const sosRequests = await SosRequest.find(query).sort({ createdAt: -1 });
+      const sanitized = sosRequests.map((s) => sanitizeSosForViewer(s, req.user));
       return res.json({
         success: true,
-        count: sosRequests.length,
-        data: sosRequests,
+        count: sanitized.length,
+        data: sanitized,
       });
     }
 
     let sosRequests = memoryStore.sosRequests;
     if (status) sosRequests = sosRequests.filter((s) => s.status === status);
     if (severity) sosRequests = sosRequests.filter((s) => s.severity === severity);
+    const sanitizedMem = sosRequests.map((s) => sanitizeSosForViewer(s, req.user));
 
     return res.json({
       success: true,
-      count: sosRequests.length,
-      data: sosRequests,
+      count: sanitizedMem.length,
+      data: sanitizedMem,
     });
   } catch (error) {
+    const sanitizedMem = memoryStore.sosRequests.map((s) => sanitizeSosForViewer(s, req.user));
     return res.json({
       success: true,
-      count: memoryStore.sosRequests.length,
-      data: memoryStore.sosRequests,
+      count: sanitizedMem.length,
+      data: sanitizedMem,
     });
   }
 };
@@ -52,7 +91,7 @@ exports.getSosRequestById = async (req, res) => {
       const sos = await SosRequest.findOne({
         $or: [{ requestId: req.params.id }, { _id: mongoose.isValidObjectId(req.params.id) ? req.params.id : null }],
       });
-      if (sos) return res.json({ success: true, data: sos });
+      if (sos) return res.json({ success: true, data: sanitizeSosForViewer(sos, req.user) });
     }
 
     const sos = memoryStore.sosRequests.find(
@@ -63,7 +102,7 @@ exports.getSosRequestById = async (req, res) => {
       return res.status(404).json({ success: false, message: 'SOS request not found' });
     }
 
-    return res.json({ success: true, data: sos });
+    return res.json({ success: true, data: sanitizeSosForViewer(sos, req.user) });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error fetching SOS request' });
   }
@@ -88,7 +127,13 @@ exports.createSosRequest = async (req, res) => {
       clientRequestId,
     } = req.body;
 
-    if (!name || !emergencyType || !description || !location || !contact) {
+    const cleanName = typeof name === 'string' ? name.trim().slice(0, 80) : '';
+    const cleanType = typeof emergencyType === 'string' ? emergencyType.trim().slice(0, 80) : '';
+    const cleanDesc = typeof description === 'string' ? description.trim().slice(0, 1200) : '';
+    const cleanLocation = typeof location === 'string' ? location.trim().slice(0, 200) : '';
+    const cleanContact = typeof contact === 'string' ? contact.trim().slice(0, 40) : '';
+
+    if (!cleanName || !cleanType || !cleanDesc || !cleanLocation || !cleanContact) {
       return res.status(400).json({
         success: false,
         message: 'Please provide name, emergency type, description, location, and contact number',
@@ -96,6 +141,11 @@ exports.createSosRequest = async (req, res) => {
     }
 
     const dedupeId = requestId || clientRequestId;
+    const validLat = parseCoord(latitude, -90, 90);
+    const validLon = parseCoord(longitude, -180, 180);
+    const cleanPeople = Math.max(1, Math.min(10000, parseInt(peopleAffected, 10) || 1));
+    const cleanSeverity = normalizeSeverity(severity);
+    const reportedBy = req.user ? (req.user._id || req.user.id) : undefined;
 
     if (isDbConnected()) {
       if (dedupeId) {
@@ -110,36 +160,24 @@ exports.createSosRequest = async (req, res) => {
         }
       }
 
-      const validLat =
-        typeof latitude === 'number' && !isNaN(latitude)
-          ? latitude
-          : latitude !== undefined && latitude !== null && latitude !== '' && !isNaN(Number(latitude))
-          ? Number(latitude)
-          : null;
-      const validLon =
-        typeof longitude === 'number' && !isNaN(longitude)
-          ? longitude
-          : longitude !== undefined && longitude !== null && longitude !== '' && !isNaN(Number(longitude))
-          ? Number(longitude)
-          : null;
-
       const sosData = {
-        name,
-        emergencyType,
-        description,
-        location,
+        name: cleanName,
+        emergencyType: cleanType,
+        description: cleanDesc,
+        location: cleanLocation,
         latitude: validLat,
         longitude: validLon,
-        peopleAffected: Number(peopleAffected) || 1,
-        severity: severity || 'High',
-        contact,
+        peopleAffected: cleanPeople,
+        severity: cleanSeverity,
+        contact: cleanContact,
         status: 'Pending',
       };
+      if (reportedBy) sosData.reportedBy = reportedBy;
       if (dedupeId) sosData.requestId = dedupeId;
 
       const sos = await SosRequest.create(sosData);
 
-      // Role-restricted SOS dispatch notification to active responders and admins (non-blocking)
+      // Internal coordinator email notice only (non-blocking)
       if (['Critical', 'High'].includes(sos.severity)) {
         User.find({ role: { $in: ['responder', 'admin'] } })
           .limit(10)
@@ -154,7 +192,7 @@ exports.createSosRequest = async (req, res) => {
 
       return res.status(201).json({
         success: true,
-        message: 'Emergency SOS request dispatched and saved to MongoDB Atlas',
+        message: 'Emergency SOS request saved to DisasterChain database (pending coordinator review)',
         data: sos,
       });
     }
@@ -172,31 +210,20 @@ exports.createSosRequest = async (req, res) => {
         });
       }
     }
-    const memLat =
-      typeof latitude === 'number' && !isNaN(latitude)
-        ? latitude
-        : latitude !== undefined && latitude !== null && latitude !== '' && !isNaN(Number(latitude))
-        ? Number(latitude)
-        : null;
-    const memLon =
-      typeof longitude === 'number' && !isNaN(longitude)
-        ? longitude
-        : longitude !== undefined && longitude !== null && longitude !== '' && !isNaN(Number(longitude))
-        ? Number(longitude)
-        : null;
 
     const sosData = {
       _id: `sos-${Date.now()}`,
       requestId: memoryRequestId,
-      name,
-      emergencyType,
-      description,
-      location,
-      latitude: memLat,
-      longitude: memLon,
-      peopleAffected: Number(peopleAffected) || 1,
-      severity: severity || 'High',
-      contact,
+      name: cleanName,
+      emergencyType: cleanType,
+      description: cleanDesc,
+      location: cleanLocation,
+      latitude: validLat,
+      longitude: validLon,
+      peopleAffected: cleanPeople,
+      severity: cleanSeverity,
+      contact: cleanContact,
+      reportedBy: reportedBy || null,
       status: 'Pending',
       createdAt: new Date(),
     };
@@ -204,7 +231,7 @@ exports.createSosRequest = async (req, res) => {
     memoryStore.sosRequests.unshift(sosData);
     return res.status(201).json({
       success: true,
-      message: 'Emergency SOS request dispatched successfully (In-Memory)',
+      message: 'Emergency SOS request saved to DisasterChain triage queue (In-Memory)',
       data: sosData,
     });
   } catch (error) {

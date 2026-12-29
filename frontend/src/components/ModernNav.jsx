@@ -70,6 +70,18 @@ export default function ModernNav({ onOpenSos, onReplayIntro, onOpenAppModal, on
   }, [location.pathname]);
 
   useEffect(() => {
+    if (!isSettingsOpen && !isMobileDrawerOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsSettingsOpen(false);
+        setIsMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSettingsOpen, isMobileDrawerOpen]);
+
+  useEffect(() => {
     const handleOpenSettings = () => setIsSettingsOpen(true);
     const handleOpenContacts = () => navigate('/emergency?tab=directory');
     window.addEventListener('dc:openSettings', handleOpenSettings);

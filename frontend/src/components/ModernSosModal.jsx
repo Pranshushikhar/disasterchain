@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   PhoneCall,
@@ -26,6 +26,19 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
   const [gpsStatus, setGpsStatus] = useState('idle'); // 'idle' | 'acquiring' | 'locked' | 'denied' | 'unavailable'
   const [gpsError, setGpsError] = useState('');
   const [beaconStatus, setBeaconStatus] = useState('idle'); // 'idle' | 'confirming' | 'sending' | 'sent' | 'queued_offline'
+  const [submissionMeta, setSubmissionMeta] = useState(null); // { requestId, statusLabel, queueId }
+  const submitLockRef = useRef(false);
+  const clientRequestIdRef = useRef(null);
+
+  // Close cleanly on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   // Keep coords aligned with active selected location
   useEffect(() => {
@@ -39,6 +52,9 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
   useEffect(() => {
     if (isOpen) {
       setBeaconStatus('idle');
+      setSubmissionMeta(null);
+      submitLockRef.current = false;
+      clientRequestIdRef.current = `SOS-WEB-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
       setGpsError('');
       if (typeof navigator !== 'undefined' && navigator.geolocation) {
         setGpsStatus('acquiring');
@@ -98,10 +114,21 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
   };
 
   const handleTransmitDistressBeacon = async () => {
+    if (submitLockRef.current || beaconStatus === 'sending' || beaconStatus === 'sent' || beaconStatus === 'queued_offline') {
+      return;
+    }
+    submitLockRef.current = true;
     setBeaconStatus('sending');
+
+    const reqId = clientRequestIdRef.current || `SOS-WEB-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    clientRequestIdRef.current = reqId;
+
     const payload = {
+      requestId: reqId,
+      clientRequestId: reqId,
       emergencyType: 'Medical & Evacuation Assistance',
-      severity: 'critical',
+      severity: 'Critical',
+      location: coords.lat != null && coords.lon != null ? `GPS ${coords.lat}, ${coords.lon}` : 'Coordinates Unconfirmed',
       latitude: coords.lat,
       longitude: coords.lon,
       description: `Urgent distress beacon triggered at [${coords.lat ?? 'Unresolved GPS'}, ${coords.lon ?? 'Unresolved GPS'}]`,
@@ -110,20 +137,30 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
     // Truthful check: if offline, enqueue locally
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const queued = offlineSyncService.enqueueEmergency('sos', payload);
+      setSubmissionMeta({ queueId: queued?.queueId, requestId: reqId });
       setBeaconStatus('queued_offline');
+      submitLockRef.current = false;
       if (onSosSubmitted) onSosSubmitted({ ...payload, isOfflineQueued: true, queueId: queued?.queueId });
       return;
     }
 
     try {
-      await createSosRequest(payload);
+      const res = await createSosRequest(payload);
+      const savedRecord = res?.data || res || {};
+      setSubmissionMeta({
+        requestId: savedRecord.requestId || reqId,
+        statusLabel: savedRecord.status || 'Pending',
+      });
       setBeaconStatus('sent');
-      if (onSosSubmitted) onSosSubmitted();
+      if (onSosSubmitted) onSosSubmitted(savedRecord);
     } catch (err) {
-      // Real network failure: queue in offline storage truthfully
+      // Network/server unreachable: queue locally so no distress attempt is silently lost
       const queued = offlineSyncService.enqueueEmergency('sos', payload);
+      setSubmissionMeta({ queueId: queued?.queueId, requestId: reqId });
       setBeaconStatus('queued_offline');
       if (onSosSubmitted) onSosSubmitted({ ...payload, isOfflineQueued: true, queueId: queued?.queueId });
+    } finally {
+      submitLockRef.current = false;
     }
   };
 
@@ -133,6 +170,9 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
     <div className="dc-sos-overlay" onClick={onClose}>
       <motion.div
         className="dc-sos-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dc-sos-modal-title"
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -143,9 +183,9 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
         <div className="dc-sos-header">
           <div className="dc-sos-title-group">
             <span className="dc-sos-tag">{t('emergency.emergencyServices', 'EMERGENCY PROTOCOL')}</span>
-            <h2 className="dc-sos-title">{t('emergency.sosTitle', 'Immediate SOS Assistance')}</h2>
+            <h2 id="dc-sos-modal-title" className="dc-sos-title">{t('emergency.sosTitle', 'Immediate SOS Assistance')}</h2>
           </div>
-          <button className="dc-sos-close-btn" onClick={onClose} aria-label={t('common.close', 'Close')}>
+          <button type="button" className="dc-sos-close-btn" onClick={onClose} aria-label={t('common.close', 'Close')}>
             <X size={20} />
           </button>
         </div>
@@ -221,17 +261,19 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
               <AlertTriangle size={18} />
               <span>Confirm Emergency Distress Broadcast</span>
             </div>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--dc-text)', lineHeight: 1.4 }}>
-              Are you sure you want to broadcast an emergency distress signal? This notifies emergency response teams and relief coordinators.
+            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--dc-text)', lineHeight: 1.45 }}>
+              Confirm sending this SOS signal to the DisasterChain coordinator triage log. This does <strong>not</strong> dial 112 automatically — always call 112 directly if you have voice access.
             </p>
             <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
               <button
+                type="button"
+                disabled={beaconStatus === 'sending'}
                 onClick={handleTransmitDistressBeacon}
                 style={{
                   flex: 1,
                   padding: '10px 14px',
                   backgroundColor: 'var(--dc-emergency)',
-                  color: '#FFFDF8',
+                  color: '#FFFFFF',
                   border: 'none',
                   borderRadius: 'var(--radius-sm)',
                   fontWeight: 700,
@@ -239,7 +281,7 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
                   cursor: 'pointer',
                 }}
               >
-                CONFIRM & BROADCAST
+                CONFIRM & SUBMIT SOS
               </button>
               <button
                 onClick={() => setBeaconStatus('idle')}
@@ -278,19 +320,19 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
             <div className="dc-sos-action-text">
               <span className="dc-sos-primary-label">
                 {beaconStatus === 'sending'
-                  ? t('sos.acquiringGps', 'BROADCASTING DISTRESS BEACON...')
+                  ? t('sos.acquiringGps', 'SUBMITTING SOS REQUEST...')
                   : beaconStatus === 'sent'
-                  ? t('sos.beaconBroadcasted', 'BEACON TRANSMITTED TO RESCUE LOG')
+                  ? `SOS ACCEPTED BY BACKEND (${submissionMeta?.requestId || 'LOGGED'})`
                   : beaconStatus === 'queued_offline'
-                  ? 'BEACON QUEUED LOCALLY (DEVICE OFFLINE)'
+                  ? `SAVED TO OFFLINE QUEUE (${submissionMeta?.queueId || 'PENDING'})`
                   : t('emergency.broadcastSos', 'BROADCAST DISTRESS BEACON')}
               </span>
               <span className="dc-sos-sub-label">
                 {beaconStatus === 'queued_offline'
-                  ? 'Stored securely on device · Will auto-sync when online'
+                  ? 'Not sent to server yet — saved locally; requires manual confirmation once online'
                   : beaconStatus === 'sent'
-                  ? 'Dispatched to nearby disaster responders & relief teams'
-                  : t('sos.confirmDesc', 'Requires explicit confirmation before dispatching')}
+                  ? `Backend Status: ${submissionMeta?.statusLabel || 'Pending Review'} · Call 112 directly for life-saving dispatch`
+                  : t('sos.confirmDesc', 'Logs to DisasterChain backend (requires confirmation)')}
               </span>
             </div>
           </button>

@@ -51,6 +51,14 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
   const [resources, setResources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [usingCachedData, setUsingCachedData] = useState(false);
+
+  const formatTimestamp = (d) => {
+    if (!d) return null;
+    const dt = new Date(d);
+    if (isNaN(dt.getTime())) return null;
+    return dt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
 
   // Filters
   const [filterFacility, setFilterFacility] = useState('ALL');
@@ -70,8 +78,11 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
         fetchShelters(),
         fetchResources(),
       ]);
-      setShelters(shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value) ? shelterRes.value : []);
-      setResources(resourceRes.status === 'fulfilled' && Array.isArray(resourceRes.value) ? resourceRes.value : []);
+      const sArr = shelterRes.status === 'fulfilled' && Array.isArray(shelterRes.value) ? shelterRes.value : [];
+      const rArr = resourceRes.status === 'fulfilled' && Array.isArray(resourceRes.value) ? resourceRes.value : [];
+      setShelters(sArr);
+      setResources(rArr);
+      setUsingCachedData(Boolean(sArr._isCached || rArr._isCached));
       if (shelterRes.status === 'rejected' && resourceRes.status === 'rejected') {
         setError('Unable to load shelter and essential service records from server.');
       }
@@ -343,6 +354,12 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
 
       {error && !loading && <div className="dc-honest-notice">{error}</div>}
 
+      {usingCachedData && (
+        <div className="dc-honest-notice" role="status" style={{ background: '#FFFBEB', borderColor: '#FDE68A', color: '#92400E' }}>
+          <span>Displaying cached offline directory records; live capacity may have changed.</span>
+        </div>
+      )}
+
       {/* TAB 1: SHELTERS GRID */}
       {!loading && !error && activeTab === 'shelters' && (
         filteredShelters.length === 0 ? (
@@ -354,14 +371,16 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
         ) : (
           <div className="responsive-card-grid">
             {filteredShelters.map((sh) => {
+              const hasCapacityData = sh.capacity != null && Number(sh.capacity) > 0;
               const occ = Number(sh.occupancy) || 0;
-              const cap = Number(sh.capacity) || 1;
-              const avail = Math.max(0, cap - occ);
-              const pct = Math.min(100, Math.round((occ / cap) * 100));
-              const isOpen = sh.status === 'Open' && avail > 0;
+              const cap = hasCapacityData ? Number(sh.capacity) : null;
+              const avail = hasCapacityData ? Math.max(0, cap - occ) : null;
+              const pct = hasCapacityData ? Math.min(100, Math.round((occ / cap) * 100)) : null;
+              const isOpen = sh.status === 'Open' && (avail == null || avail > 0);
+              const updatedStr = formatTimestamp(sh.updatedAt || sh.createdAt);
               const dirUrl =
                 sh.directionsUrl ||
-                (sh.latitude && sh.longitude
+                (sh.latitude != null && sh.longitude != null
                   ? `https://www.google.com/maps/dir/?api=1&destination=${sh.latitude},${sh.longitude}`
                   : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sh.address || sh.name)}`);
 
@@ -370,10 +389,10 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
                   <div className="dc-panel-card-body">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
                       <span className={`badge ${isOpen ? 'badge-success' : 'badge-critical'}`}>
-                        {isOpen ? 'Open' : sh.status || 'Full'}
+                        {sh.status || (isOpen ? 'Open' : 'Reported Full')}
                       </span>
                       <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-                        {pct}% Occupied
+                        {pct != null ? `${pct}% Occupied` : 'Capacity Unreported'}
                       </span>
                     </div>
 
@@ -382,23 +401,34 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
                     </h3>
                     <div style={{ fontSize: '0.82rem', color: '#64748B', display: 'flex', alignItems: 'flex-start', gap: '6px', marginBottom: '12px' }}>
                       <MapPin size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
-                      <span>{sh.address}</span>
+                      <span>{sh.address || 'Address not reported'}</span>
                     </div>
 
-                    {/* Linear Progress Meter */}
+                    {/* Linear Progress Meter (Only shown accurately when capacity exists) */}
                     <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
-                        <span style={{ color: avail > 0 ? '#0F766E' : '#DC2626' }}>{avail} beds available</span>
-                        <span style={{ color: '#475569' }}>{occ} / {cap}</span>
-                      </div>
-                      <div style={{ height: '6px', borderRadius: '999px', background: '#E2E8F0', overflow: 'hidden' }}>
-                        <div
-                          style={{
-                            width: `${pct}%`,
-                            height: '100%',
-                            background: pct >= 90 ? '#DC2626' : pct >= 70 ? '#B45309' : '#0F766E',
-                          }}
-                        />
+                      {hasCapacityData ? (
+                        <>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                            <span style={{ color: avail > 0 ? '#0F766E' : '#DC2626' }}>{avail} beds available</span>
+                            <span style={{ color: '#475569' }}>{occ} / {cap}</span>
+                          </div>
+                          <div style={{ height: '6px', borderRadius: '999px', background: '#E2E8F0', overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${pct}%`,
+                                height: '100%',
+                                background: pct >= 90 ? '#DC2626' : pct >= 70 ? '#B45309' : '#0F766E',
+                              }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                          Bed capacity data unavailable from facility operator
+                        </div>
+                      )}
+                      <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
+                        Source: Shelter Registry{updatedStr ? ` · Updated ${updatedStr}` : ''}
                       </div>
                     </div>
 
@@ -477,10 +507,14 @@ const SheltersPage = ({ initialTab = 'shelters' }) => {
                       <span>{res.address}</span>
                     </div>
                     {res.description && (
-                      <p style={{ fontSize: '0.82rem', color: '#475569', margin: '0 0 12px', lineHeight: 1.45 }}>
+                      <p style={{ fontSize: '0.82rem', color: '#475569', margin: '0 0 8px', lineHeight: 1.45 }}>
                         {res.description}
                       </p>
                     )}
+                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginBottom: '12px' }}>
+                      Source: {res.source || 'Emergency Resource Directory'}
+                      {formatTimestamp(res.updatedAt || res.createdAt) ? ` · Updated ${formatTimestamp(res.updatedAt || res.createdAt)}` : ''}
+                    </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', paddingTop: '10px', borderTop: '1px solid #E2E8F0' }}>
                       <a href={`tel:${res.phone || '112'}`} className="btn btn-outline btn-sm">
