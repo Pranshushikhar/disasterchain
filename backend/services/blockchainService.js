@@ -105,23 +105,63 @@ const createBlockchainRecord = async ({
 };
 
 /**
- * Validates cryptographic block structure and signature
+ * Validates cryptographic block structure, HMAC/signature integrity, and runtime payload SHA-256 digest
  */
 const verifyBlockIntegrity = (record) => {
   if (!record || !record.blockHash) return { isValid: false, reason: 'Missing block hash' };
   const isSha256 = /^0x[a-f0-9]{64}$/i.test(record.blockHash);
   if (!isSha256) return { isValid: false, reason: 'Invalid SHA-256 block hash structure' };
 
+  const expectedSignature = calculateHash(`${record.blockHash}-DisasterChainNetworkAuthKey`);
+  const signatureMatched = record.signature ? record.signature === expectedSignature : false;
+
+  // For runtime-signed records, recompute the exact SHA-256 payload digest to detect altered DB fields
+  let payloadDigestMatched = null;
+  if (
+    signatureMatched &&
+    record.blockNumber != null &&
+    record.previousBlockHash &&
+    record.entityType &&
+    record.entityId &&
+    record.quantity !== undefined &&
+    record.destination &&
+    record.timestamp
+  ) {
+    const isoTime =
+      record.timestamp instanceof Date
+        ? record.timestamp.toISOString()
+        : new Date(record.timestamp).toISOString();
+    const expectedPayload = `${record.blockNumber}-${record.previousBlockHash}-${record.entityType}-${record.entityId}-${record.quantity}-${record.destination}-${isoTime}`;
+    const recomputedHash = calculateHash(expectedPayload);
+    payloadDigestMatched = recomputedHash === record.blockHash;
+    if (!payloadDigestMatched) {
+      return {
+        isValid: false,
+        tampered: true,
+        reason: 'Payload SHA-256 digest mismatch — record fields were altered after block creation',
+        blockNumber: record.blockNumber,
+        transactionId: record.transactionId,
+        blockHash: record.blockHash,
+        recomputedHash,
+      };
+    }
+  }
+
   return {
     isValid: true,
-    blockNumber: record.blockNumber || 1001,
+    blockNumber: record.blockNumber || null,
     transactionId: record.transactionId,
     blockHash: record.blockHash,
-    previousBlockHash: record.previousBlockHash || '0x0000000000000000000000000000000000000000000000000000000000000000',
-    signature: record.signature,
+    previousBlockHash: record.previousBlockHash || null,
+    signature: record.signature || null,
     signatureValid: Boolean(record.signature),
+    signatureVerified: signatureMatched,
+    payloadDigestMatched,
     algorithm: 'SHA-256',
-    proofLevel: 'Cryptographically Verified (Tamper-Evident)',
+    ledgerScope: 'MongoDB Prototype SHA-256 Ledger (Not Public Blockchain)',
+    proofLevel: signatureMatched
+      ? 'Runtime SHA-256 Digest & Signature Verified (MongoDB Prototype)'
+      : 'Prototype SHA-256 Structural Record (MongoDB)',
     verifiedAt: new Date(),
   };
 };

@@ -34,6 +34,15 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
   const [showWitnessFeed, setShowWitnessFeed] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (targetIncident?._id) {
       setCurrentStatus(targetIncident.status || 'Pending');
       setCurrentVerificationStatus(targetIncident.verificationStatus || 'Received');
@@ -72,9 +81,16 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
 
   if ((isOpen !== undefined && !isOpen) || !targetIncident) return null;
 
-  const lat = Number(targetIncident.latitude ?? targetIncident.coordinates?.latitude) || 28.6139;
-  const lng = Number(targetIncident.longitude ?? targetIncident.coordinates?.longitude) || 77.2090;
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  const rawLat = targetIncident.latitude ?? targetIncident.coordinates?.latitude;
+  const rawLng = targetIncident.longitude ?? targetIncident.coordinates?.longitude;
+  const parsedLat = Number(rawLat);
+  const parsedLng = Number(rawLng);
+  const hasCoords = rawLat != null && rawLng != null && !isNaN(parsedLat) && !isNaN(parsedLng);
+  const googleMapsUrl = hasCoords
+    ? `https://www.google.com/maps/search/?api=1&query=${parsedLat},${parsedLng}`
+    : targetIncident.location
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(typeof targetIncident.location === 'string' ? targetIncident.location : targetIncident.location?.address || '')}`
+    : null;
 
   const isOriginalReporter =
     (user?._id && targetIncident.reportedBy && String(user._id) === String(targetIncident.reportedBy)) ||
@@ -166,32 +182,32 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
     reader.readAsDataURL(file);
   };
 
-  // Status visual styles
+  // Status visual styles (high contrast readable badges)
   const getVerificationBadge = (vStatus) => {
     switch (vStatus) {
       case 'Officially Verified':
-        return { bg: 'rgba(16, 185, 129, 0.2)', border: '#10b981', color: '#0F766E', label: 'Officially Verified', icon: 'shield' };
+        return { bg: '#ECFDF5', border: '#0F766E', color: '#0F766E', label: 'Officially Verified', icon: 'shield' };
       case 'Community Corroborated':
-        return { bg: 'rgba(168, 85, 247, 0.2)', border: '#a855f7', color: '#c084fc', label: 'Community Corroborated', icon: 'user' };
+        return { bg: '#F5F3FF', border: '#6D28D9', color: '#6D28D9', label: 'Community Corroborated', icon: 'user' };
       case 'Under Verification':
-        return { bg: 'rgba(245, 158, 11, 0.2)', border: '#f59e0b', color: '#fbbf24', label: 'Under Verification', icon: 'activity' };
+        return { bg: '#FFFBEB', border: '#B45309', color: '#B45309', label: 'Under Verification', icon: 'activity' };
       case 'Disputed':
-        return { bg: 'rgba(249, 115, 22, 0.2)', border: '#f97316', color: '#fb923c', label: 'Disputed Incident', icon: 'warning' };
+        return { bg: '#FFF7ED', border: '#C2410C', color: '#C2410C', label: 'Disputed Incident', icon: 'warning' };
       case 'Rejected':
-        return { bg: 'rgba(239, 68, 68, 0.2)', border: '#ef4444', color: '#f87171', label: 'Rejected Report', icon: 'close' };
+        return { bg: '#FEF2F2', border: '#DC2626', color: '#DC2626', label: 'Rejected Report', icon: 'close' };
       case 'Duplicate / Merged':
-        return { bg: 'rgba(100, 116, 139, 0.2)', border: '#64748b', color: '#94a3b8', label: 'Duplicate / Merged', icon: 'copy' };
+        return { bg: '#F1F5F9', border: '#64748B', color: '#475569', label: 'Duplicate / Merged', icon: 'copy' };
       default:
-        return { bg: 'rgba(56, 189, 248, 0.15)', border: '#38bdf8', color: '#0284C7', label: 'Report Received', icon: 'bell' };
+        return { bg: '#EFF6FF', border: '#0284C7', color: '#0369A1', label: 'Report Received', icon: 'bell' };
     }
   };
 
   const vBadge = getVerificationBadge(currentVerificationStatus);
   const scoreColor =
-    trustScore >= 70 ? '#10b981' : trustScore >= 50 ? '#f59e0b' : '#f43f5e';
+    trustScore >= 70 ? '#0F766E' : trustScore >= 50 ? '#B45309' : '#DC2626';
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
@@ -200,9 +216,9 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           maxHeight: '90vh',
           overflowY: 'auto',
           padding: '1.75rem',
-          background: 'rgba(11, 17, 33, 0.96)',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
-          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.75)',
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          boxShadow: 'var(--shadow-lg)',
         }}
       >
         {/* Header */}
@@ -397,22 +413,24 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Icon name="map-pin" size={16} color="#818cf8" />
+            <Icon name="map-pin" size={16} color="#0F2942" />
             <span style={{ fontSize: '0.86rem', color: '#0F172A' }}>
-              <strong>{t('common.location', 'Location:')} </strong> {targetIncident.location}
+              <strong>{t('common.location', 'Location:')} </strong> {typeof targetIncident.location === 'string' ? targetIncident.location : targetIncident.location?.address || 'Sector'}
             </span>
           </div>
 
-          <a
-            href={googleMapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-secondary btn-sm"
-            style={{ fontSize: '0.78rem' }}
-          >
-            <Icon name="compass" size={13} color="#38bdf8" />
-            <span>{t('shelters.getDirections', 'Maps View')}</span>
-          </a>
+          {googleMapsUrl && (
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-outline btn-sm"
+              style={{ fontSize: '0.78rem' }}
+            >
+              <Icon name="compass" size={13} color="#0F2942" />
+              <span>{t('shelters.getDirections', 'Maps View')}</span>
+            </a>
+          )}
         </div>
 
         {/* Reporter Metadata */}
@@ -440,8 +458,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {/* NEARBY WITNESS VERIFICATION WORKFLOW */}
         <div
           style={{
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
+            background: '#F8FAFC',
+            border: '1px solid #CBD5E1',
             borderRadius: 'var(--radius-md)',
             padding: '1.25rem',
             marginBottom: '1.25rem',
@@ -449,8 +467,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1.1rem' }}>👁️</span>
-              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0284C7', margin: 0 }}>
+              <Icon name="user" size={16} color="#0F2942" />
+              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0F2942', margin: 0 }}>
                 Nearby Civilian Witness Verification
               </h3>
             </div>

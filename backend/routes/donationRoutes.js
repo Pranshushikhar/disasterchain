@@ -5,10 +5,11 @@ const {
   getDonationById,
   createDonation,
 } = require('../controllers/donationController');
+const { writeLimiter } = require('../middleware/rateLimiter');
 
 router.route('/')
   .get(getDonations)
-  .post(createDonation);
+  .post(writeLimiter, createDonation);
 
 router.route('/:id')
   .get(getDonationById);

@@ -56,6 +56,20 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    const status = error?.response?.status;
+    const reqUrl = String(error?.config?.url || '');
+    const isAuthAttempt =
+      reqUrl.includes('/auth/login') ||
+      reqUrl.includes('/auth/register') ||
+      reqUrl.includes('/auth/reset-password');
+    if (status === 401 && !isAuthAttempt && typeof window !== 'undefined') {
+      const hadToken = Boolean(localStorage.getItem('disasterchain_token'));
+      if (hadToken) {
+        localStorage.removeItem('disasterchain_token');
+        localStorage.removeItem('disasterchain_user');
+        window.dispatchEvent(new CustomEvent('disasterchain:sessionExpired'));
+      }
+    }
     return Promise.reject(error);
   }
 );

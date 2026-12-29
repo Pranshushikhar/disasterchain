@@ -8,8 +8,8 @@
  * 4. Cache application shell & static bundles for offline interface resilience.
  */
 
-const SHELL_CACHE_VERSION = 'disasterchain-shell-v4.0.0-redesign';
-const API_CACHE_VERSION = 'disasterchain-api-v4.0.0-redesign';
+const SHELL_CACHE_VERSION = 'disasterchain-shell-v4.1.0-stage3';
+const API_CACHE_VERSION = 'disasterchain-api-v4.1.0-stage3';
 
 // Core Application Shell assets to precache
 const PRECACHE_ASSETS = [
@@ -27,9 +27,8 @@ const PRECACHE_ASSETS = [
   '/favicon.png',
 ];
 
-// Operational read-only API path prefixes that are safe for network-first caching
+// Operational public read-only API path prefixes (excludes /api/auth, /api/sos personal contacts, and user routes)
 const OPERATIONAL_API_ROUTES = [
-  '/api/sos',
   '/api/incidents',
   '/api/shelters',
   '/api/alerts',

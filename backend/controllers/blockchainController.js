@@ -111,14 +111,21 @@ exports.getBlockchainStats = async (req, res) => {
     const latestBlock = records.length > 0 ? records[0] : null;
     const verifiedCount = records.filter((r) => r.status === 'Verified' || r.status === 'Officially Verified').length;
 
-    // Chain continuity verification check
+    // Chain continuity & structure check across descending block sequence
+    let brokenLinks = 0;
     let isChainIntact = true;
-    for (let i = 0; i < records.length - 1; i++) {
+    for (let i = 0; i < records.length; i++) {
       const current = records[i];
-      const previous = records[i + 1];
-      if (current.previousBlockHash && previous.blockHash && current.previousBlockHash !== previous.blockHash) {
+      if (!current.blockHash || !/^0x[a-f0-9]{64}$/i.test(current.blockHash)) {
+        brokenLinks++;
         isChainIntact = false;
-        break;
+      }
+      if (i < records.length - 1) {
+        const previous = records[i + 1];
+        if (!current.previousBlockHash || current.previousBlockHash !== previous.blockHash) {
+          brokenLinks++;
+          isChainIntact = false;
+        }
       }
     }
 
@@ -131,6 +138,7 @@ exports.getBlockchainStats = async (req, res) => {
         latestBlockHash: latestBlock?.blockHash || null,
         latestTransactionId: latestBlock?.transactionId || null,
         isChainIntact,
+        brokenLinks,
         proofAlgorithm: 'SHA-256',
         ledgerType: 'MONGODB_SHA256_PROTOTYPE',
         isPublicBlockchain: false,

@@ -88,14 +88,23 @@ exports.createAlert = async (req, res) => {
 // @access  Private / Admin
 exports.updateAlert = async (req, res) => {
   try {
+    const allowedFields = {};
+    if (typeof req.body.title === 'string' && req.body.title.trim()) allowedFields.title = req.body.title.trim().slice(0, 140);
+    if (typeof req.body.message === 'string' && req.body.message.trim()) allowedFields.message = req.body.message.trim().slice(0, 1200);
+    if (typeof req.body.type === 'string') allowedFields.type = req.body.type.trim().slice(0, 60);
+    if (typeof req.body.severity === 'string') allowedFields.severity = req.body.severity.trim().slice(0, 40);
+    if (typeof req.body.location === 'string') allowedFields.location = req.body.location.trim().slice(0, 200);
+    if (typeof req.body.active === 'boolean') allowedFields.active = req.body.active;
+    allowedFields.updatedAt = new Date();
+
     if (isDbConnected() && mongoose.isValidObjectId(req.params.id)) {
-      const alert = await Alert.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      const alert = await Alert.findByIdAndUpdate(req.params.id, allowedFields, { new: true });
       if (!alert) return res.status(404).json({ success: false, message: 'Alert not found' });
       return res.json({ success: true, message: 'Updated', data: alert });
     }
     const idx = memoryStore.alerts.findIndex((a) => a._id === req.params.id);
     if (idx !== -1) {
-      memoryStore.alerts[idx] = { ...memoryStore.alerts[idx], ...req.body };
+      memoryStore.alerts[idx] = { ...memoryStore.alerts[idx], ...allowedFields };
       return res.json({ success: true, message: 'Updated (In-Memory)', data: memoryStore.alerts[idx] });
     }
     res.status(404).json({ success: false, message: 'Not found' });

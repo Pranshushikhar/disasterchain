@@ -25,6 +25,7 @@ import {
   OFFLINE_SAFETY_GUIDES,
   offlineEmergencyStorage,
 } from '../services/offlineEmergencyService';
+import offlineSyncService from '../services/offlineSyncService';
 import { useTranslation } from '../i18n/i18n';
 
 /**
@@ -70,10 +71,17 @@ export default function ModernSafetyPage({ initialTab = 'guides' }) {
   );
   const [smsStatusText, setSmsStatusText] = useState('EMERGENCY: Need assistance at my current location. Battery low.');
   const [smsCopied, setSmsCopied] = useState(false);
+  const [syncState, setSyncState] = useState(() => offlineSyncService.getState());
+  const [syncNotice, setSyncNotice] = useState('');
 
   useEffect(() => {
     setActiveTab(resolveInitialTab());
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const unsubscribe = offlineSyncService.subscribe((next) => setSyncState(next));
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -576,8 +584,81 @@ export default function ModernSafetyPage({ initialTab = 'guides' }) {
             </div>
           </div>
 
-          {/* Right: SMS Draft Generator (Honest Disclaimer) & Academy Link */}
+          {/* Right: Queued Offline Sync Panel, SMS Draft Generator & Academy Link */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Queued / Failed Offline Emergency Requests */}
+            <div className="dc-panel-card">
+              <div className="dc-panel-card-header">
+                <h2 className="dc-panel-card-title">
+                  <ShieldAlert size={16} color="#B45309" />
+                  <span>Offline Request Queue ({syncState.pendingCount || 0})</span>
+                </h2>
+              </div>
+              <div className="dc-panel-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {syncNotice && (
+                  <div className="dc-honest-notice" role="status">
+                    {syncNotice}
+                  </div>
+                )}
+                {(!syncState.queue || syncState.queue.length === 0) ? (
+                  <div style={{ fontSize: '0.82rem', color: '#64748B' }}>
+                    No unsent offline SOS or incident drafts pending on this device.
+                  </div>
+                ) : (
+                  syncState.queue.map((item) => (
+                    <div
+                      key={item.queueId}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: `1px solid ${item.status === 'FAILED' ? '#FECACA' : '#FDE68A'}`,
+                        background: item.status === 'FAILED' ? '#FEF2F2' : '#FFFBEB',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '6px' }}>
+                        <strong style={{ color: '#0F172A' }}>
+                          {item.type === 'sos' ? 'SOS Draft' : 'Incident Draft'} · {item.queueId}
+                        </strong>
+                        <span className={`badge ${item.status === 'FAILED' ? 'badge-critical' : 'badge-warning'}`}>
+                          {item.status === 'FAILED' ? 'Failed — Needs Attention' : item.status === 'SYNCING' ? 'Submitting...' : 'Saved Locally'}
+                        </span>
+                      </div>
+                      {item.lastError && (
+                        <div style={{ color: '#B91C1C', fontSize: '0.76rem', marginBottom: '6px' }}>
+                          Error: {item.lastError}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                        <button
+                          type="button"
+                          disabled={!isOnline || item.status === 'SYNCING'}
+                          onClick={async () => {
+                            const res = await offlineSyncService.syncSingleItem(item.queueId);
+                            setSyncNotice(
+                              res.success
+                                ? `Confirmed by backend (${res.data?.requestId || res.data?.incidentId || item.queueId}).`
+                                : `Sync failed: ${res.message}`
+                            );
+                          }}
+                          className="btn btn-primary btn-sm"
+                        >
+                          {item.type === 'sos' ? 'Confirm & Send SOS' : 'Retry Upload'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => offlineSyncService.removeQueueItem(item.queueId)}
+                          className="btn btn-outline btn-sm"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
             <div className="dc-panel-card">
               <div className="dc-panel-card-header">
                 <h2 className="dc-panel-card-title">

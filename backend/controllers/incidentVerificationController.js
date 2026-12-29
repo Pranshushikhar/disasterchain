@@ -113,14 +113,24 @@ exports.submitWitnessVerification = async (req, res) => {
       });
     }
 
-    // RULE 2: Calculate approximate proximity without storing exact witness coordinates
+    // RULE 2: Calculate approximate proximity only when both witness and incident coordinates genuinely exist
     let approximateDistanceKm = null;
-    if (hasLocationPermission && latitude !== undefined && longitude !== undefined) {
+    const incLat = Number(incident.latitude);
+    const incLon = Number(incident.longitude);
+    if (
+      hasLocationPermission &&
+      latitude !== undefined &&
+      longitude !== undefined &&
+      incident.latitude != null &&
+      incident.longitude != null &&
+      Number.isFinite(incLat) &&
+      Number.isFinite(incLon)
+    ) {
       approximateDistanceKm = calculateDistanceKm(
         Number(latitude),
         Number(longitude),
-        Number(incident.latitude || 28.6139),
-        Number(incident.longitude || 77.2090)
+        incLat,
+        incLon
       );
     }
 
@@ -271,13 +281,16 @@ exports.checkDuplicates = async (req, res) => {
   try {
     const { title, type, category, description, location, latitude, longitude, imageUrl } = req.body;
 
+    const draftLat = latitude != null && latitude !== '' && Number.isFinite(Number(latitude)) ? Number(latitude) : null;
+    const draftLon = longitude != null && longitude !== '' && Number.isFinite(Number(longitude)) ? Number(longitude) : null;
+
     const draftIncident = {
       title,
       type: type || category,
       description,
       location,
-      latitude: Number(latitude) || 28.6139,
-      longitude: Number(longitude) || 77.2090,
+      latitude: draftLat,
+      longitude: draftLon,
       imageUrl,
       createdAt: new Date(),
     };
@@ -340,13 +353,16 @@ exports.analyzeMedia = async (req, res) => {
       }
     }
 
+    const analysisLat = latitude != null && latitude !== '' && Number.isFinite(Number(latitude)) ? Number(latitude) : null;
+    const analysisLon = longitude != null && longitude !== '' && Number.isFinite(Number(longitude)) ? Number(longitude) : null;
+
     const analysis = await analyzeIncidentMedia({
       url,
       mediaType: mediaType || 'image',
       category: category || 'Disaster Hazard',
       description: description || '',
-      latitude: Number(latitude) || 28.6139,
-      longitude: Number(longitude) || 77.2090,
+      latitude: analysisLat,
+      longitude: analysisLon,
       existingMediaHashes,
       exif,
     });

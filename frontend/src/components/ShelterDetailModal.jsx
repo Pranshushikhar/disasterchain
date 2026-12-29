@@ -1,27 +1,48 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../i18n/i18n';
 import Icon from './Icons';
 
 const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
   const { t } = useTranslation();
   const targetShelter = shelter || item;
+
+  useEffect(() => {
+    if (!isOpen || !targetShelter) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, targetShelter, onClose]);
+
   if ((isOpen !== undefined && !isOpen) || !targetShelter) return null;
 
-  const capacity = Number(targetShelter.capacity) || 1;
+  const hasCapacityData = targetShelter.capacity != null && Number(targetShelter.capacity) > 0;
+  const capacity = hasCapacityData ? Number(targetShelter.capacity) : null;
   const occupancy = Number(targetShelter.occupancy) || 0;
-  const percent = Math.min(100, Math.round((occupancy / capacity) * 100));
-  const isFull = percent >= 100;
+  const percent = hasCapacityData ? Math.min(100, Math.round((occupancy / capacity) * 100)) : null;
+  const isFull = percent !== null && percent >= 100;
   const isClosed = targetShelter.status === 'Temporarily Closed';
-  const availableBeds = Math.max(0, capacity - occupancy);
+  const availableBeds = hasCapacityData ? Math.max(0, capacity - occupancy) : null;
 
-  const lat = Number(targetShelter.latitude ?? targetShelter.coordinates?.latitude) || 28.6139;
-  const lng = Number(targetShelter.longitude ?? targetShelter.coordinates?.longitude) || 77.2090;
+  const rawLat = targetShelter.latitude ?? targetShelter.coordinates?.latitude;
+  const rawLng = targetShelter.longitude ?? targetShelter.coordinates?.longitude;
+  const latNum = Number(rawLat);
+  const lngNum = Number(rawLng);
+  const hasCoords = rawLat != null && rawLng != null && !isNaN(latNum) && !isNaN(lngNum);
 
-  const googleMapsUrl = targetShelter.directionsUrl || `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-  const osmUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${lat}%2C${lng}`;
+  const googleMapsUrl =
+    targetShelter.directionsUrl ||
+    (hasCoords
+      ? `https://www.google.com/maps/dir/?api=1&destination=${latNum},${lngNum}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetShelter.address || targetShelter.name || '')}`);
+  const osmUrl = hasCoords
+    ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${latNum}%2C${lngNum}`
+    : null;
+  const updatedTime = targetShelter.updatedAt || targetShelter.createdAt;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="dc-shelter-modal-title">
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
@@ -30,7 +51,7 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
               <span
                 className={`badge ${
                   isClosed
@@ -41,22 +62,30 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
                 }`}
                 style={{ fontSize: '0.72rem' }}
               >
-                {isClosed ? t('shelters.closed', 'TEMPORARILY CLOSED') : isFull ? `🔴 ${t('shelters.full', 'CAPACITY FULL')}` : `🟢 ${t('shelters.open', 'OPEN & AVAILABLE')}`}
+                {isClosed
+                  ? t('shelters.closed', 'TEMPORARILY CLOSED')
+                  : isFull
+                  ? t('shelters.full', 'CAPACITY FULL')
+                  : targetShelter.status || t('shelters.open', 'OPEN & AVAILABLE')}
               </span>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                ID: <strong style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>{targetShelter._id?.substring(0, 8) || 'SH-104'}</strong>
+                Source: Shelter Directory
+                {updatedTime && !isNaN(new Date(updatedTime).getTime())
+                  ? ` · Updated ${new Date(updatedTime).toLocaleString()}`
+                  : ''}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.25 }}>
+            <h2 id="dc-shelter-modal-title" style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.25 }}>
               {targetShelter.name}
             </h2>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="btn btn-ghost"
             style={{ padding: '0.4rem', color: 'var(--text-muted)' }}
-            aria-label="Close dialog"
+            aria-label="Close shelter dialog"
           >
             <Icon name="close" size={20} />
           </button>
@@ -78,13 +107,13 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', flex: 1, minWidth: '220px' }}>
-            <Icon name="map-pin" size={17} color="#818cf8" style={{ marginTop: '2px', flexShrink: 0 }} />
+            <Icon name="map-pin" size={17} color="#0F2942" style={{ marginTop: '2px', flexShrink: 0 }} />
             <div>
               <div style={{ fontSize: '0.88rem', color: '#0F172A', fontWeight: 600 }}>
-                {targetShelter.address}
+                {targetShelter.address || 'Address not reported'}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '0.15rem' }}>
-                Coordinates: {lat.toFixed(4)}, {lng.toFixed(4)}
+                {hasCoords ? `Coordinates: ${latNum.toFixed(4)}, ${lngNum.toFixed(4)}` : 'Coordinates: Unavailable from operator'}
               </div>
             </div>
           </div>
@@ -94,22 +123,24 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
               href={googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem' }}
-            >
-              <Icon name="compass" size={14} color="#38bdf8" />
-              <span>{t('common.googleMaps', 'Google Maps')}</span>
-            </a>
-            <a
-              href={osmUrl}
-              target="_blank"
-              rel="noopener noreferrer"
               className="btn btn-outline btn-sm"
               style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem' }}
             >
-              <Icon name="map" size={14} />
-              <span>OSM</span>
+              <Icon name="compass" size={14} color="#0F2942" />
+              <span>{t('common.googleMaps', 'Google Maps')}</span>
             </a>
+            {osmUrl && (
+              <a
+                href={osmUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-outline btn-sm"
+                style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem' }}
+              >
+                <Icon name="map" size={14} />
+                <span>OSM</span>
+              </a>
+            )}
           </div>
         </div>
 
@@ -123,42 +154,48 @@ const ShelterDetailModal = ({ isOpen = true, onClose, shelter, item }) => {
             marginBottom: '1.25rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              {t('shelters.capacity', 'Live Capacity Load')}
-            </span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 800, color: isFull ? 'var(--crimson)' : 'var(--mint)' }}>
-              {percent}% {t('shelters.capacityRate', 'Full')}
-            </span>
-          </div>
+          {hasCapacityData ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  {t('shelters.capacity', 'Live Capacity Load')}
+                </span>
+                <span style={{ fontSize: '1.1rem', fontWeight: 800, color: isFull ? '#DC2626' : '#0F766E' }}>
+                  {percent}% {t('shelters.capacityRate', 'Full')}
+                </span>
+              </div>
 
-          <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden', marginBottom: '0.85rem' }}>
-            <div
-              style={{
-                width: `${percent}%`,
-                height: '100%',
-                background: isFull
-                  ? 'linear-gradient(90deg, #f87171, #ef4444)'
-                  : 'linear-gradient(90deg, #34d399, #10b981)',
-                transition: 'width 0.4s ease',
-              }}
-            />
-          </div>
+              <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden', marginBottom: '0.85rem' }}>
+                <div
+                  style={{
+                    width: `${percent}%`,
+                    height: '100%',
+                    background: isFull ? '#DC2626' : '#0F766E',
+                    transition: 'width 0.4s ease',
+                  }}
+                />
+              </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', textAlign: 'center' }}>
-            <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.capacity', 'TOTAL BEDS')}</div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0F172A' }}>{capacity}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', textAlign: 'center' }}>
+                <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.capacity', 'TOTAL BEDS')}</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0F172A' }}>{capacity}</div>
+                </div>
+                <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.occupancy', 'OCCUPIED')}</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{occupancy}</div>
+                </div>
+                <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.availableBeds', 'VACANT / OPEN')}</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: isFull ? '#DC2626' : '#0F766E' }}>{availableBeds}</div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div style={{ fontSize: '0.85rem', color: '#475569' }}>
+              Capacity data is currently unreported by the shelter operator. Call ahead before traveling if possible.
             </div>
-            <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.occupancy', 'OCCUPIED')}</div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{occupancy}</div>
-            </div>
-            <div style={{ background: '#FFFFFF', padding: '0.5rem', borderRadius: 'var(--radius-xs)' }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shelters.availableBeds', 'VACANT / OPEN')}</div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: isFull ? 'var(--crimson)' : 'var(--mint)' }}>{availableBeds}</div>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Facilities & Amenities Checklist */}

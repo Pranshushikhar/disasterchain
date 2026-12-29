@@ -67,6 +67,16 @@ export const AuthProvider = ({ children }) => {
     refreshUser();
   }, [refreshUser]);
 
+  // Synchronize auth state cleanly if API detects an expired/invalidated JWT session
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('disasterchain:sessionExpired', handleSessionExpired);
+    return () => window.removeEventListener('disasterchain:sessionExpired', handleSessionExpired);
+  }, []);
+
   // Sign In
   const login = async (email, password) => {
     try {
@@ -189,11 +199,26 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Logout
+  // Logout (clears tokens, sync log cache, and private API cache storage to prevent shared-device leaks)
   const logout = async () => {
-    await logoutUser();
+    try {
+      await logoutUser();
+    } catch (e) {}
     localStorage.removeItem('disasterchain_token');
     localStorage.removeItem('disasterchain_user');
+    localStorage.removeItem('disasterchain_synced_records_cache');
+    if (typeof caches !== 'undefined') {
+      caches
+        .keys()
+        .then((names) =>
+          Promise.all(
+            names
+              .filter((name) => name.startsWith('disasterchain-api-'))
+              .map((name) => caches.delete(name))
+          )
+        )
+        .catch(() => {});
+    }
     setToken(null);
     setUser(null);
   };

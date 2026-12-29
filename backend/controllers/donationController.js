@@ -46,8 +46,13 @@ exports.createDonation = async (req, res) => {
   try {
     const { donor, type, resourceName, quantity, unit, destination } = req.body;
 
-    if (!donor || !resourceName || !quantity || !destination) {
-      return res.status(400).json({ success: false, message: 'Please provide donor, resource name, quantity, and destination' });
+    const cleanDonor = typeof donor === 'string' ? donor.trim().slice(0, 100) : '';
+    const cleanResource = typeof resourceName === 'string' ? resourceName.trim().slice(0, 120) : '';
+    const cleanDest = typeof destination === 'string' ? destination.trim().slice(0, 160) : '';
+    const numQuantity = Number(quantity);
+
+    if (!cleanDonor || !cleanResource || !cleanDest || !Number.isFinite(numQuantity) || numQuantity <= 0 || numQuantity > 1000000) {
+      return res.status(400).json({ success: false, message: 'Please provide valid donor, resource name, positive quantity, and destination' });
     }
 
     const donationId = `DON-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -55,12 +60,12 @@ exports.createDonation = async (req, res) => {
 
     const donationData = {
       donationId,
-      donor,
-      type: type || 'Medical Supplies',
-      resourceName,
-      quantity: Number(quantity),
-      unit: unit || 'units',
-      destination,
+      donor: cleanDonor,
+      type: typeof type === 'string' && type.trim() ? type.trim().slice(0, 60) : 'Medical Supplies',
+      resourceName: cleanResource,
+      quantity: Math.round(numQuantity),
+      unit: typeof unit === 'string' && unit.trim() ? unit.trim().slice(0, 30) : 'units',
+      destination: cleanDest,
       status: 'Verified',
       blockchainTransactionId,
       createdAt: new Date(),
@@ -70,11 +75,11 @@ exports.createDonation = async (req, res) => {
       transactionId: blockchainTransactionId,
       entityType: 'Donation',
       entityId: donationId,
-      donorOrSource: donor,
-      destination,
-      resourceName,
-      quantity: Number(quantity),
-      unit: unit || 'units',
+      donorOrSource: cleanDonor,
+      destination: cleanDest,
+      resourceName: cleanResource,
+      quantity: donationData.quantity,
+      unit: donationData.unit,
       status: 'Verified',
     });
 

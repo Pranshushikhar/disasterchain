@@ -4,6 +4,33 @@ const memoryStore = require('../config/memoryStore');
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
 
+const parseCoord = (val, min, max) => {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < min || num > max) return null;
+  return num;
+};
+
+const pickAllowedShelterFields = (body = {}) => {
+  const out = {};
+  if (typeof body.name === 'string' && body.name.trim()) out.name = body.name.trim().slice(0, 120);
+  if (typeof body.address === 'string' && body.address.trim()) out.address = body.address.trim().slice(0, 240);
+  if (body.capacity !== undefined && Number.isFinite(Number(body.capacity)) && Number(body.capacity) > 0) {
+    out.capacity = Math.round(Number(body.capacity));
+  }
+  if (body.occupancy !== undefined && Number.isFinite(Number(body.occupancy)) && Number(body.occupancy) >= 0) {
+    out.occupancy = Math.round(Number(body.occupancy));
+  }
+  if (typeof body.status === 'string') out.status = body.status.trim().slice(0, 40);
+  if (typeof body.phone === 'string') out.phone = body.phone.trim().slice(0, 40);
+  if (Array.isArray(body.facilities)) out.facilities = body.facilities.slice(0, 20).map((f) => String(f).trim());
+  const lat = parseCoord(body.latitude, -90, 90);
+  const lon = parseCoord(body.longitude, -180, 180);
+  if (lat !== null) out.latitude = lat;
+  if (lon !== null) out.longitude = lon;
+  return out;
+};
+
 // @desc    Get all shelters
 // @route   GET /api/shelters
 // @access  Public
@@ -67,18 +94,29 @@ exports.createShelter = async (req, res) => {
       });
     }
 
+    const validLat = parseCoord(latitude, -90, 90);
+    const validLon = parseCoord(longitude, -180, 180);
+    const numericCapacity = Number(capacity);
+    if (!Number.isFinite(numericCapacity) || numericCapacity <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Capacity must be a positive integer greater than 0.',
+      });
+    }
+
     const shelterData = {
       name: trimmedName,
-      address: address.trim(),
-      latitude: Number(latitude) || 28.6139,
-      longitude: Number(longitude) || 77.2090,
-      capacity: Number(capacity),
-      occupancy: Number(occupancy) || 0,
+      address: String(address).trim().slice(0, 240),
+      latitude: validLat,
+      longitude: validLon,
+      capacity: Math.round(numericCapacity),
+      occupancy: Math.max(0, Number(occupancy) || 0),
       facilities: Array.isArray(facilities) && facilities.length > 0
-        ? facilities
+        ? facilities.slice(0, 20).map((f) => String(f).trim())
         : ['Food', 'Drinking Water', 'Medical Support'],
       status: status || 'Open',
-      phone: String(phone).trim(),
+      phone: String(phone).trim().slice(0, 40),
+      updatedAt: new Date(),
     };
 
     if (isDbConnected()) {
@@ -108,8 +146,10 @@ exports.createShelter = async (req, res) => {
 // @access  Private / Admin
 exports.updateShelter = async (req, res) => {
   try {
+    const safeUpdates = pickAllowedShelterFields(req.body);
+    safeUpdates.updatedAt = new Date();
     if (isDbConnected() && mongoose.isValidObjectId(req.params.id)) {
-      const shelter = await Shelter.findByIdAndUpdate(req.params.id, req.body, {
+      const shelter = await Shelter.findByIdAndUpdate(req.params.id, safeUpdates, {
         new: true,
         runValidators: true,
       });
@@ -127,7 +167,7 @@ exports.updateShelter = async (req, res) => {
 
     const idx = memoryStore.shelters.findIndex((s) => s._id === req.params.id);
     if (idx !== -1) {
-      memoryStore.shelters[idx] = { ...memoryStore.shelters[idx], ...req.body };
+      memoryStore.shelters[idx] = { ...memoryStore.shelters[idx], ...safeUpdates };
       return res.json({
         success: true,
         message: 'Shelter updated successfully (In-Memory)',

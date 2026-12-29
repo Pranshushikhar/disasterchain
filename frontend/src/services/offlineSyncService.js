@@ -20,6 +20,7 @@ class OfflineSyncService {
     this.status = this.isOnline ? 'ONLINE' : 'OFFLINE';
     this.subscribers = new Set();
     this.isSyncing = false;
+    this.inFlightIds = new Set();
 
     // Load initial queue
     this.queue = this.loadQueue();
@@ -157,6 +158,12 @@ class OfflineSyncService {
         continue;
       }
 
+      // Skip already failed items during automatic background sweep; user can manually retry them
+      if (item.status === 'FAILED' && !allowSos) {
+        remainingQueue.push(item);
+        continue;
+      }
+
       try {
         let res = null;
         if (item.type === 'sos') {
@@ -168,16 +175,23 @@ class OfflineSyncService {
         if (res && (res.success || res.status === 200 || res.status === 201)) {
           successfullySynced.push({
             ...item,
+            status: 'CONFIRMED_BACKEND',
             serverResult: res.data || res,
             syncedAt: new Date().toISOString(),
           });
         } else {
           item.retries = (item.retries || 0) + 1;
+          item.status = 'FAILED';
+          item.lastError = res?.message || 'Backend did not confirm request acceptance.';
           remainingQueue.push(item);
         }
       } catch (err) {
-        console.warn(`Transient sync failure for queue item ${item.queueId}:`, err.message);
+        const httpStatus = err.response?.status;
+        const serverMsg = err.response?.data?.message || err.message || 'Network or server error';
         item.retries = (item.retries || 0) + 1;
+        item.lastError = serverMsg;
+        // 4xx rejection means payload cannot succeed without edit/attention
+        item.status = httpStatus && httpStatus >= 400 && httpStatus < 500 ? 'FAILED' : 'QUEUED';
         remainingQueue.push(item);
       }
     }
@@ -216,31 +230,127 @@ class OfflineSyncService {
     };
   }
 
+  recordSyncedItem(entry) {
+    if (typeof localStorage === 'undefined' || !entry) return;
+    try {
+      const existing = JSON.parse(localStorage.getItem(SYNCED_LOG_KEY) || '[]');
+      localStorage.setItem(SYNCED_LOG_KEY, JSON.stringify([entry, ...existing].slice(0, 20)));
+    } catch (e) {}
+  }
+
+  getSyncedHistory() {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      return JSON.parse(localStorage.getItem(SYNCED_LOG_KEY) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
   /**
-   * Explicit user confirmation to transmit a specific offline SOS request
+   * Explicit user confirmation to transmit a specific offline SOS or retry a failed queued item
    */
   async confirmAndSyncSos(queueId) {
     if (!this.isOnline) {
       return { success: false, message: 'Device is offline. Transmission requires network connectivity.' };
+    }
+    if (this.inFlightIds.has(queueId)) {
+      return { success: false, message: 'Submission already in progress for this record.' };
     }
     const itemIndex = this.queue.findIndex((it) => it.queueId === queueId && it.type === 'sos');
     if (itemIndex === -1) {
       return { success: false, message: 'SOS record not found in local offline queue.' };
     }
     const item = this.queue[itemIndex];
+    this.inFlightIds.add(queueId);
+    item.status = 'SYNCING';
+    this.notify();
+
     try {
-      const res = await createSosRequest(item.payload);
+      const res = await createSosRequest({
+        ...item.payload,
+        requestId: item.payload?.requestId || item.queueId,
+        clientRequestId: item.payload?.clientRequestId || item.queueId,
+      });
       if (res && (res.success || res.status === 200 || res.status === 201)) {
-        this.queue.splice(itemIndex, 1);
+        const syncedEntry = {
+          ...item,
+          status: 'CONFIRMED_BACKEND',
+          serverResult: res.data || res,
+          syncedAt: new Date().toISOString(),
+        };
+        const currentIdx = this.queue.findIndex((it) => it.queueId === queueId);
+        if (currentIdx !== -1) this.queue.splice(currentIdx, 1);
         this.saveQueue();
+        this.recordSyncedItem(syncedEntry);
         this.status = this.queue.length === 0 ? 'ONLINE' : 'PENDING';
         this.notify();
         return { success: true, data: res.data || res };
       }
-      return { success: false, message: 'Server did not acknowledge SOS dispatch.' };
+      item.status = 'FAILED';
+      item.lastError = res?.message || 'Server did not acknowledge SOS dispatch.';
+      this.saveQueue();
+      this.notify();
+      return { success: false, message: item.lastError };
     } catch (err) {
-      return { success: false, message: err.message };
+      item.retries = (item.retries || 0) + 1;
+      item.status = 'FAILED';
+      item.lastError = err.response?.data?.message || err.message || 'Network or server error';
+      this.saveQueue();
+      this.notify();
+      return { success: false, message: item.lastError };
+    } finally {
+      this.inFlightIds.delete(queueId);
     }
+  }
+
+  async syncSingleItem(queueId) {
+    const item = this.queue.find((it) => it.queueId === queueId);
+    if (!item) return { success: false, message: 'Queued item not found.' };
+    if (item.type === 'sos') return this.confirmAndSyncSos(queueId);
+    if (!this.isOnline) return { success: false, message: 'Device is offline.' };
+    if (this.inFlightIds.has(queueId)) return { success: false, message: 'Retry already in progress.' };
+
+    this.inFlightIds.add(queueId);
+    item.status = 'SYNCING';
+    this.notify();
+    try {
+      const res = await createIncident(item.payload);
+      if (res && (res.success || res.status === 200 || res.status === 201)) {
+        this.queue = this.queue.filter((it) => it.queueId !== queueId);
+        this.saveQueue();
+        this.recordSyncedItem({
+          ...item,
+          status: 'CONFIRMED_BACKEND',
+          serverResult: res.data || res,
+          syncedAt: new Date().toISOString(),
+        });
+        this.status = this.queue.length === 0 ? 'ONLINE' : 'PENDING';
+        this.notify();
+        return { success: true, data: res.data || res };
+      }
+      item.status = 'FAILED';
+      item.lastError = res?.message || 'Incident rejected by server.';
+      this.saveQueue();
+      this.notify();
+      return { success: false, message: item.lastError };
+    } catch (err) {
+      item.retries = (item.retries || 0) + 1;
+      item.status = 'FAILED';
+      item.lastError = err.response?.data?.message || err.message;
+      this.saveQueue();
+      this.notify();
+      return { success: false, message: item.lastError };
+    } finally {
+      this.inFlightIds.delete(queueId);
+    }
+  }
+
+  removeQueueItem(queueId) {
+    this.queue = this.queue.filter((it) => it.queueId !== queueId);
+    this.saveQueue();
+    this.status = this.queue.length === 0 ? (this.isOnline ? 'ONLINE' : 'OFFLINE') : 'PENDING';
+    this.notify();
   }
 
   clearQueue() {
