@@ -1,22 +1,42 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from '../i18n/i18n';
 import Icon from './Icons';
 
 const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
   const { t } = useTranslation();
   const targetResource = resource || item;
+
+  useEffect(() => {
+    if ((isOpen !== undefined && !isOpen) || !targetResource) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, targetResource, onClose]);
+
   if ((isOpen !== undefined && !isOpen) || !targetResource) return null;
 
-  const lat = Number(targetResource.latitude ?? targetResource.coordinates?.latitude) || 28.6139;
-  const lng = Number(targetResource.longitude ?? targetResource.coordinates?.longitude) || 77.2090;
-  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  const rawLat = targetResource.latitude ?? targetResource.coordinates?.latitude;
+  const rawLng = targetResource.longitude ?? targetResource.coordinates?.longitude;
+  const latNum = Number(rawLat);
+  const lngNum = Number(rawLng);
+  const hasCoords = rawLat != null && rawLng != null && Number.isFinite(latNum) && Number.isFinite(lngNum);
+  const googleMapsUrl = hasCoords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${latNum},${lngNum}`
+    : null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label={targetResource.name}>
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '600px', padding: '1.75rem' }}
+        style={{
+          maxWidth: '600px',
+          padding: '1.75rem',
+          background: 'var(--dc-elevated, #FFFDF8)',
+          border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
+        }}
       >
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
@@ -30,16 +50,16 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
                 style={{
                   background:
                     targetResource.status === 'Operational' || targetResource.status === 'Available'
-                      ? 'rgba(16, 185, 129, 0.2)'
+                      ? 'rgba(79, 128, 96, 0.15)'
                       : targetResource.status === 'Limited'
-                      ? 'rgba(245, 158, 11, 0.2)'
-                      : 'rgba(255, 51, 75, 0.2)',
+                      ? 'rgba(195, 138, 53, 0.15)'
+                      : 'rgba(201, 75, 75, 0.15)',
                   color:
                     targetResource.status === 'Operational' || targetResource.status === 'Available'
-                      ? '#34d399'
+                      ? 'var(--dc-safe, #4F8060)'
                       : targetResource.status === 'Limited'
-                      ? '#fbbf24'
-                      : '#ff6b7e',
+                      ? 'var(--dc-warning, #C38A35)'
+                      : 'var(--dc-emergency, #C94B4B)',
                   border: '1px solid currentColor',
                   fontSize: '0.74rem',
                 }}
@@ -47,12 +67,12 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
                 {targetResource.status || 'Operational'}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.25 }}>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--dc-forest, #263F35)', lineHeight: 1.25 }}>
               {targetResource.name}
             </h2>
           </div>
 
-          <button onClick={onClose} className="btn btn-ghost" style={{ padding: '0.4rem', color: 'var(--text-muted)' }}>
+          <button onClick={onClose} className="btn btn-ghost" aria-label="Close resource modal" style={{ padding: '0.4rem', color: 'var(--dc-text-secondary, #65706B)' }}>
             <Icon name="close" size={20} />
           </button>
         </div>
@@ -60,13 +80,13 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
         {/* Description Box */}
         <div
           style={{
-            background: '#F8FAFC',
-            border: '1px solid var(--border-subtle)',
+            background: 'var(--dc-surface-2, #EFE9DC)',
+            border: '1px solid var(--border-subtle, rgba(30, 39, 37, 0.08))',
             borderRadius: 'var(--radius-md)',
             padding: '1.15rem',
             lineHeight: 1.6,
             fontSize: '0.9rem',
-            color: 'var(--text-primary)',
+            color: 'var(--dc-text, #1E2725)',
             marginBottom: '1.25rem',
           }}
         >
@@ -76,8 +96,8 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
         {/* Location & Navigation */}
         <div
           style={{
-            background: '#F8FAFC',
-            border: '1px solid var(--border-subtle)',
+            background: 'var(--dc-surface, #F8F5EE)',
+            border: '1px solid var(--border-subtle, rgba(30, 39, 37, 0.1))',
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1.15rem',
             marginBottom: '1.25rem',
@@ -89,24 +109,26 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
           }}
         >
           <div>
-            <div style={{ fontSize: '0.86rem', color: '#0F172A', fontWeight: 600 }}>
-              {targetResource.address}
+            <div style={{ fontSize: '0.86rem', color: 'var(--dc-text, #1E2725)', fontWeight: 600 }}>
+              {targetResource.address || 'Address not reported'}
             </div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '0.15rem' }}>
-              GPS: {lat.toFixed(4)}, {lng.toFixed(4)}
+            <div style={{ fontSize: '0.74rem', color: 'var(--dc-text-secondary, #65706B)', fontFamily: 'var(--font-mono)', marginTop: '0.15rem' }}>
+              {hasCoords ? `GPS: ${latNum.toFixed(4)}, ${lngNum.toFixed(4)}` : 'Coordinates unavailable from directory'}
             </div>
           </div>
 
-          <a
-            href={googleMapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-secondary btn-sm"
-            style={{ fontSize: '0.78rem' }}
-          >
-            <Icon name="compass" size={13} color="#38bdf8" />
-            <span>{t('shelters.getDirections', 'Navigate')}</span>
-          </a>
+          {googleMapsUrl && (
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary btn-sm"
+              style={{ fontSize: '0.78rem' }}
+            >
+              <Icon name="compass" size={13} color="var(--dc-forest, #263F35)" />
+              <span>{t('shelters.getDirections', 'Navigate')}</span>
+            </a>
+          )}
         </div>
 
         {/* Contact Hotline & Action */}
@@ -125,7 +147,7 @@ const ResourceDetailModal = ({ isOpen = true, onClose, resource, item }) => {
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               {t('emergency.hotlines', 'DIRECT EMERGENCY LINE')}
             </div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0284C7' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#38bdf8' }}>
               {targetResource.phone}
             </div>
           </div>

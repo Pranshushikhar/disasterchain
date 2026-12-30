@@ -270,9 +270,13 @@ export const rejectPasswordRecoveryRequest = async (id, rejectionReason = '') =>
   return res.data;
 };
 
-export const logoutUser = async () => {
+export const logoutUser = async (authToken = null) => {
   try {
-    await api.post('/auth/logout');
+    await api.post(
+      '/auth/logout',
+      {},
+      authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : undefined
+    );
   } catch (err) {
     // Ignore offline errors on logout
   }

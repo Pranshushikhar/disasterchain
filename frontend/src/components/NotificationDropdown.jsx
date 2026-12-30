@@ -1,12 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, MapPin, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useTranslation } from '../i18n/i18n';
+import Icon from './Icons';
 import { fetchAlerts } from '../services/api';
 
 /**
- * Notification bell dropdown showing genuine active emergency alerts from backend.
- * Never fabricates alerts when backend returns 0 active bulletins.
+ * Clean Notification Control with Count Badge and Emergency Intelligence Popover
  */
 const NotificationDropdown = () => {
   const { t } = useTranslation();
@@ -22,7 +21,7 @@ const NotificationDropdown = () => {
       try {
         const data = await fetchAlerts({ activeOnly: 'true' });
         if (isMounted) {
-          setAlerts(Array.isArray(data) ? data : []);
+          setAlerts(Array.isArray(data) ? data.slice(0, 6) : []);
           setLoadError(false);
         }
       } catch (err) {
@@ -40,6 +39,7 @@ const NotificationDropdown = () => {
     };
   }, []);
 
+  // Close on outside click or Escape key
   useEffect(() => {
     if (!isOpen) return;
 
@@ -68,7 +68,7 @@ const NotificationDropdown = () => {
 
   const getSeverityBadgeClass = (severity = '') => {
     const s = String(severity).toUpperCase();
-    if (s === 'CRITICAL' || s === 'DANGER' || s === 'EMERGENCY') return 'badge-severity-critical';
+    if (s === 'CRITICAL' || s === 'DANGER') return 'badge-severity-critical';
     if (s === 'HIGH' || s === 'WARNING') return 'badge-severity-high';
     return 'badge-severity-info';
   };
@@ -85,7 +85,7 @@ const NotificationDropdown = () => {
         id="navbar-notifications-btn"
         title={t('nav.alerts', 'Emergency Notifications')}
       >
-        <Bell size={17} />
+        <Icon name="bell" size={18} color="currentColor" />
         {unreadCount > 0 && (
           <span className="nav-notification-counter" aria-label={`${unreadCount} notifications`}>
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -99,41 +99,37 @@ const NotificationDropdown = () => {
           role="menu"
           aria-label="Emergency Notifications"
         >
+          {/* Header */}
           <div className="popover-header">
             <div className="popover-title-row">
               <span className="popover-title">
-                {t('nav.alerts', 'EMERGENCY ALERTS')}
+                {t('nav.alerts', 'EMERGENCY BROADCASTS')}
               </span>
               <span className="popover-badge">
                 {unreadCount} {t('common.active', 'Active')}
               </span>
             </div>
             <div className="popover-subtitle">
-              {t('alerts.liveFeedSubtitle', 'Verified advisories and active civil bulletins')}
+              Live intelligence feeds and priority broadcasts
             </div>
           </div>
 
+          {/* List */}
           <div className="popover-list">
             {loading ? (
-              <div style={{ padding: '16px', textAlign: 'center', fontSize: '0.8rem', color: '#64748B' }}>
-                {t('common.loading', 'Loading alerts...')}
+              <div style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--dc-text-secondary, #65706B)', textAlign: 'center' }}>
+                {t('common.loading', 'Loading live alerts...')}
               </div>
             ) : loadError ? (
-              <div style={{ padding: '16px', textAlign: 'center', fontSize: '0.8rem', color: '#B91C1C' }}>
-                Unable to reach alert service right now. Check connection or open Emergency Help.
+              <div style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--dc-emergency, #C94B4B)', textAlign: 'center' }}>
+                {t('alerts.loadError', 'Unable to reach alerts feed right now.')}
               </div>
             ) : alerts.length === 0 ? (
-              <div style={{ padding: '18px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                <ShieldCheck size={20} color="#0F766E" />
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0F172A' }}>
-                  No Active Emergency Alerts
-                </span>
-                <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                  {t('alerts.noActiveAlerts', 'No active emergency bulletins recorded in backend registry.')}
-                </span>
+              <div style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--dc-text-secondary, #65706B)', textAlign: 'center' }}>
+                {t('alerts.noActiveAlerts', 'No active emergency alerts right now.')}
               </div>
             ) : (
-              alerts.slice(0, 5).map((alert, idx) => (
+              alerts.map((alert, idx) => (
                 <Link
                   key={alert._id || alert.id || idx}
                   to="/alerts"
@@ -144,15 +140,11 @@ const NotificationDropdown = () => {
                   <div className="notif-item-top">
                     <span className={`notif-severity-dot ${getSeverityBadgeClass(alert.severity)}`} />
                     <span className="notif-item-title">{alert.title}</span>
-                    <span className="notif-item-time">
-                      {alert.createdAt
-                        ? new Date(alert.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        : 'Active'}
-                    </span>
+                    <span className="notif-item-time">{alert.timeAgo || 'Live'}</span>
                   </div>
                   {alert.location && (
                     <div className="notif-item-location">
-                      <MapPin size={12} />
+                      <Icon name="map-pin" size={12} />
                       <span>{alert.location}</span>
                     </div>
                   )}
@@ -161,14 +153,15 @@ const NotificationDropdown = () => {
             )}
           </div>
 
+          {/* Footer */}
           <div className="popover-footer">
             <Link
               to="/alerts"
               className="popover-footer-link"
               onClick={() => setIsOpen(false)}
             >
-              <span>{t('common.viewAll', 'Open Emergency Directory & Alerts')}</span>
-              <ArrowRight size={13} aria-hidden="true" />
+              <span>{t('common.viewAll', 'View all crisis alerts')}</span>
+              <span aria-hidden="true">→</span>
             </Link>
           </div>
         </div>

@@ -199,28 +199,31 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Logout (clears tokens, sync log cache, and private API cache storage to prevent shared-device leaks)
+  // Logout (immediately clears tokens, sync log cache, and private API cache storage to prevent shared-device leaks)
   const logout = async () => {
-    try {
-      await logoutUser();
-    } catch (e) {}
+    const activeToken = localStorage.getItem('disasterchain_token');
     localStorage.removeItem('disasterchain_token');
     localStorage.removeItem('disasterchain_user');
     localStorage.removeItem('disasterchain_synced_records_cache');
-    if (typeof caches !== 'undefined') {
-      caches
-        .keys()
-        .then((names) =>
-          Promise.all(
-            names
-              .filter((name) => name.startsWith('disasterchain-api-'))
-              .map((name) => caches.delete(name))
-          )
-        )
-        .catch(() => {});
-    }
     setToken(null);
     setUser(null);
+
+    const tasks = [logoutUser(activeToken).catch(() => {})];
+    if (typeof caches !== 'undefined') {
+      tasks.push(
+        caches
+          .keys()
+          .then((names) =>
+            Promise.all(
+              names
+                .filter((name) => name.startsWith('disasterchain-api-'))
+                .map((name) => caches.delete(name))
+            )
+          )
+          .catch(() => {})
+      );
+    }
+    await Promise.allSettled(tasks);
   };
 
   return (

@@ -9,8 +9,9 @@ import { WeatherGPTProvider, useWeatherGPT } from './context/WeatherGPTContext';
 import { EnvironmentProvider } from './context/EnvironmentContext';
 import { initNativeApp, registerBackButtonHandler } from './services/nativeService';
 
-// Core Eager Shell Components (Home & Immediate SOS Modal remain zero-delay)
-import ModernNav, { WorkspaceTopHeader } from './components/ModernNav';
+// Core Eager Original Components (Cinematic Intro + Sidebar Navigation + Home Overview + Instant SOS)
+import CinematicIntro from './components/CinematicIntro';
+import ModernNav from './components/ModernNav';
 import ModernHomePage from './pages/ModernHomePage';
 import OfflineDetectionBanner from './components/OfflineDetectionBanner';
 import ModernSosModal from './components/ModernSosModal';
@@ -23,16 +24,25 @@ import ErrorBoundary from './components/ErrorBoundary';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import PWAUpdateToast from './components/PWAUpdateToast';
 
-// Route-Level Code Splitting (Avoids loading Admin, Academy, Map, Transparency on Home boot)
-const EmergencyHelpPage = lazy(() => import(/* webpackChunkName: "route-emergency" */ './pages/EmergencyHelpPage'));
-const SheltersPage = lazy(() => import(/* webpackChunkName: "route-shelters" */ './pages/SheltersPage'));
-const ModernSafetyPage = lazy(() => import(/* webpackChunkName: "route-safety" */ './pages/ModernSafetyPage'));
-const TransparencyLedgerPage = lazy(() => import(/* webpackChunkName: "route-transparency" */ './pages/TransparencyLedgerPage'));
+// Lazy-loaded Routes & Secondary Overlays (Preserves fast initial load without altering original routes or UI)
+const LivingEnvironment = lazy(() => import(/* webpackChunkName: "ui-env" */ './components/LivingEnvironment'));
+const OnboardingTour = lazy(() => import(/* webpackChunkName: "ui-tour" */ './components/OnboardingTour'));
+const GlobalVoiceAssistant = lazy(() => import(/* webpackChunkName: "ui-assistant" */ './components/GlobalVoiceAssistant'));
+const IncidentModal = lazy(() => import(/* webpackChunkName: "ui-incident-modal" */ './components/IncidentModal'));
+const DesktopAppDownloadModal = lazy(() => import(/* webpackChunkName: "ui-desktop-app" */ './components/DesktopAppDownloadModal'));
+
 const ModernWeatherPage = lazy(() => import(/* webpackChunkName: "route-weather" */ './pages/ModernWeatherPage'));
 const ModernMapPage = lazy(() => import(/* webpackChunkName: "route-map" */ './pages/ModernMapPage'));
+const ModernIncidentsPage = lazy(() => import(/* webpackChunkName: "route-incidents" */ './pages/ModernIncidentsPage'));
+const ModernSafetyPage = lazy(() => import(/* webpackChunkName: "route-safety" */ './pages/ModernSafetyPage'));
 const ModernAcademyPage = lazy(() => import(/* webpackChunkName: "route-academy" */ './pages/ModernAcademyPage'));
 const AcademyCoursePage = lazy(() => import(/* webpackChunkName: "route-academy-course" */ './pages/AcademyCoursePage'));
 const AcademySimulationsPage = lazy(() => import(/* webpackChunkName: "route-academy-sims" */ './pages/AcademySimulationsPage'));
+const ModernOfflineEmergencyPage = lazy(() => import(/* webpackChunkName: "route-offline" */ './pages/ModernOfflineEmergencyPage'));
+const SheltersPage = lazy(() => import(/* webpackChunkName: "route-shelters" */ './pages/SheltersPage'));
+const DisasterGuidesPage = lazy(() => import(/* webpackChunkName: "route-guides" */ './pages/DisasterGuidesPage'));
+const DonationsPage = lazy(() => import(/* webpackChunkName: "route-donations" */ './pages/DonationsPage'));
+const TransparencyLedgerPage = lazy(() => import(/* webpackChunkName: "route-transparency" */ './pages/TransparencyLedgerPage'));
 const ProfilePage = lazy(() => import(/* webpackChunkName: "route-profile" */ './pages/ProfilePage'));
 const AdminDashboard = lazy(() => import(/* webpackChunkName: "route-admin" */ './pages/AdminDashboard'));
 const LoginPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/LoginPage'));
@@ -41,17 +51,17 @@ const ForgotPasswordPage = lazy(() => import(/* webpackChunkName: "route-auth" *
 const ResetPasswordPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/ResetPasswordPage'));
 const VerifyEmailPage = lazy(() => import(/* webpackChunkName: "route-auth" */ './pages/VerifyEmailPage'));
 
-// Secondary Modals & Assistant Widgets (Lazy Loaded)
-const CinematicIntro = lazy(() => import(/* webpackChunkName: "ui-intro" */ './components/CinematicIntro'));
-const OnboardingTour = lazy(() => import(/* webpackChunkName: "ui-tour" */ './components/OnboardingTour'));
-const LivingEnvironment = lazy(() => import(/* webpackChunkName: "ui-env" */ './components/LivingEnvironment'));
-const GlobalVoiceAssistant = lazy(() => import(/* webpackChunkName: "ui-assistant" */ './components/GlobalVoiceAssistant'));
-const IncidentModal = lazy(() => import(/* webpackChunkName: "ui-incident-modal" */ './components/IncidentModal'));
-const DesktopAppDownloadModal = lazy(() => import(/* webpackChunkName: "ui-desktop-app" */ './components/DesktopAppDownloadModal'));
-
 const RouteSuspenseFallback = () => (
-  <div className="dc-page-shell" role="status" aria-live="polite" style={{ padding: '48px 24px', textAlign: 'center', color: '#475569', fontSize: '0.9rem' }}>
-    Loading DisasterChain workspace...
+  <div
+    style={{
+      padding: '3rem 1.5rem',
+      textAlign: 'center',
+      color: 'var(--dc-text-secondary, #65706B)',
+      fontSize: '0.9rem',
+      fontWeight: 600,
+    }}
+  >
+    Loading DisasterChain module...
   </div>
 );
 
@@ -66,9 +76,38 @@ const AppLayout = () => {
     location.pathname === '/reset-password' ||
     location.pathname === '/verify-email';
 
-  // Non-blocking intro: never delay immediate access to dashboard or emergency SOS tools
-  const [showIntro, setShowIntro] = useState(false);
+  // Original full-screen Cinematic Intro plays on fresh browser page load / reload
+  const [showIntro, setShowIntro] = useState(() => {
+    try {
+      const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+      const search = window.location.search || '';
+
+      if (search.includes('skip_intro=1')) {
+        return false;
+      }
+
+      if (
+        pathname.startsWith('/verify-email') ||
+        pathname.startsWith('/reset-password') ||
+        search.includes('token=')
+      ) {
+        return false;
+      }
+
+      return true;
+    } catch (e) {
+      return false;
+    }
+  });
   const [isReplay, setIsReplay] = useState(false);
+
+  // Clean up legacy intro persistence keys so fresh browser loads play the cinematic intro
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('disasterchain_intro_seen');
+      localStorage.removeItem('disasterchain_intro_seen');
+    } catch (e) {}
+  }, []);
 
   // Global Modals State
   const [isSosOpen, setIsSosOpen] = useState(false);
@@ -105,7 +144,25 @@ const AppLayout = () => {
 
   const handleEnterIntro = () => {
     setShowIntro(false);
+    try {
+      const tourDone = localStorage.getItem('disasterchain_tour_completed');
+      if (tourDone !== 'true' && !isPublicStandalone) {
+        setTimeout(() => setShowTour(true), 550);
+      }
+    } catch (e) {}
   };
+
+  useEffect(() => {
+    if (!showIntro && !isPublicStandalone) {
+      try {
+        const tourDone = localStorage.getItem('disasterchain_tour_completed');
+        if (tourDone !== 'true') {
+          const timer = setTimeout(() => setShowTour(true), 750);
+          return () => clearTimeout(timer);
+        }
+      } catch (e) {}
+    }
+  }, [showIntro, isPublicStandalone]);
 
   const handleStartTour = () => {
     setShowTour(true);
@@ -125,17 +182,19 @@ const AppLayout = () => {
       onOpenSettings={() => window.dispatchEvent(new CustomEvent('dc:openSettings'))}
     >
       <div className="dc-app-layout">
-      <a href="#dc-main-content" className="dc-skip-link">Skip to main content</a>
-      {/* Offline Detection & Transition Banner */}
-      <OfflineDetectionBanner />
+        <a href="#dc-main-content" className="dc-skip-link">
+          Skip to main content
+        </a>
 
-      {/* 0. LIVING ENVIRONMENT ATMOSPHERIC CANVAS */}
-      <Suspense fallback={null}>
-        <LivingEnvironment />
-      </Suspense>
+        {/* Offline Detection & Transition Banner */}
+        <OfflineDetectionBanner />
 
-      {/* 1. OPTIONAL NON-BLOCKING OVERVIEW MODAL */}
-      <Suspense fallback={null}>
+        {/* 0. LIVING ENVIRONMENT ATMOSPHERIC CANVAS */}
+        <Suspense fallback={null}>
+          <LivingEnvironment />
+        </Suspense>
+
+        {/* 1. FULL-SCREEN PHOTOREALISTIC CINEMATIC INTRO */}
         <AnimatePresence>
           {showIntro && (
             <CinematicIntro
@@ -144,239 +203,185 @@ const AppLayout = () => {
             />
           )}
         </AnimatePresence>
-      </Suspense>
 
-      {/* 2. PRIMARY NAVIGATION (Top on desktop, bottom on mobile) */}
-      <ModernNav
-        onOpenSos={() => setIsSosOpen(true)}
-        onReplayIntro={handleReplayIntro}
-        onOpenAppModal={() => setIsAppModalOpen(true)}
-        onStartTour={handleStartTour}
-      />
+        {/* 2. ORIGINAL EARTH INTELLIGENCE COLLAPSIBLE SIDEBAR */}
+        <ModernNav
+          onOpenSos={() => setIsSosOpen(true)}
+          onReplayIntro={handleReplayIntro}
+          onOpenAppModal={() => setIsAppModalOpen(true)}
+          onStartTour={handleStartTour}
+        />
 
-      {/* 3. MAIN APPLICATION VIEWPORT WITH TOP HEADER & CLEAN ROUTING */}
-      <main id="dc-main-content" className="dc-main-viewport" tabIndex={-1}>
-        {!isPublicStandalone && <WorkspaceTopHeader />}
-        <Suspense fallback={<RouteSuspenseFallback />}>
-          <AnimatePresence mode="wait">
-            <Routes location={location} key={location.pathname}>
-            {/* 1. Home Overview */}
-            <Route
-              path="/"
-              element={
-                <ModernHomePage
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+        {/* 3. MAIN APPLICATION VIEWPORT */}
+        <main id="dc-main-content" className="dc-main-viewport" tabIndex={-1}>
+          <Suspense fallback={<RouteSuspenseFallback />}>
+            <AnimatePresence mode="wait">
+              <Routes location={location} key={location.pathname}>
+                {/* 1. Home & Regional Overview */}
+                <Route
+                  path="/"
+                  element={
+                    <ModernHomePage
+                      onOpenSos={() => setIsSosOpen(true)}
+                      onOpenIncident={() => setIsIncidentOpen(true)}
+                      refreshKey={refreshCount}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/dashboard"
-              element={
-                <ModernHomePage
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+                <Route
+                  path="/dashboard"
+                  element={
+                    <ModernHomePage
+                      onOpenSos={() => setIsSosOpen(true)}
+                      onOpenIncident={() => setIsIncidentOpen(true)}
+                      refreshKey={refreshCount}
+                    />
+                  }
                 />
-              }
-            />
 
-            {/* 2. Emergency Help (SOS, Incidents, Emergency Contacts & Alerts, My Reports) */}
-            <Route
-              path="/emergency"
-              element={
-                <EmergencyHelpPage
-                  initialTab="sos"
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+                {/* Weather Intelligence & AI */}
+                <Route path="/weather" element={<ModernWeatherPage />} />
+                <Route path="/weather-gpt" element={<WeatherGPTRedirect />} />
+
+                {/* Interactive Map & Hazard Zones */}
+                <Route path="/map" element={<ModernMapPage />} />
+                <Route path="/risk-heatmap" element={<ModernMapPage />} />
+                <Route path="/affected-areas" element={<ModernMapPage />} />
+
+                {/* Incidents & Alerts */}
+                <Route
+                  path="/incidents"
+                  element={<ModernIncidentsPage onOpenIncident={() => setIsIncidentOpen(true)} />}
                 />
-              }
-            />
-            <Route
-              path="/sos"
-              element={
-                <EmergencyHelpPage
-                  initialTab="sos"
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+                <Route
+                  path="/alerts"
+                  element={<ModernIncidentsPage onOpenIncident={() => setIsIncidentOpen(true)} />}
                 />
-              }
-            />
-            <Route
-              path="/incidents"
-              element={
-                <EmergencyHelpPage
-                  initialTab="incidents"
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+
+                {/* Safety, SOS & Emergency Contacts */}
+                <Route
+                  path="/safety"
+                  element={<ModernSafetyPage onOpenSos={() => setIsSosOpen(true)} />}
                 />
-              }
-            />
-            <Route
-              path="/alerts"
-              element={
-                <EmergencyHelpPage
-                  initialTab="directory"
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+                <Route
+                  path="/sos"
+                  element={<ModernSafetyPage onOpenSos={() => setIsSosOpen(true)} />}
                 />
-              }
-            />
-            <Route
-              path="/my-reports"
-              element={
-                <EmergencyHelpPage
-                  initialTab="my-reports"
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+                <Route
+                  path="/emergency"
+                  element={<ModernSafetyPage onOpenSos={() => setIsSosOpen(true)} />}
                 />
-              }
-            />
 
-            {/* 3. Shelters & Essential Services */}
-            <Route path="/shelters" element={<SheltersPage initialTab="shelters" />} />
-            <Route path="/resources" element={<SheltersPage initialTab="resources" />} />
+                {/* Disaster Academy & Interactive Simulations */}
+                <Route path="/academy" element={<ModernAcademyPage />} />
+                <Route path="/academy/course/:courseId" element={<AcademyCoursePage />} />
+                <Route path="/academy/simulations" element={<AcademySimulationsPage />} />
 
-            {/* 4. Safety Guides, Checklists, Offline Kit & Academy */}
-            <Route
-              path="/safety"
-              element={<ModernSafetyPage initialTab="guides" onOpenSos={() => setIsSosOpen(true)} />}
-            />
-            <Route
-              path="/guides"
-              element={<ModernSafetyPage initialTab="guides" onOpenSos={() => setIsSosOpen(true)} />}
-            />
-            <Route
-              path="/preparedness"
-              element={<ModernSafetyPage initialTab="guides" onOpenSos={() => setIsSosOpen(true)} />}
-            />
-            <Route
-              path="/offline"
-              element={<ModernSafetyPage initialTab="offline" onOpenSos={() => setIsSosOpen(true)} />}
-            />
-            <Route
-              path="/offline-mode"
-              element={<ModernSafetyPage initialTab="offline" onOpenSos={() => setIsSosOpen(true)} />}
-            />
-            <Route path="/academy" element={<ModernAcademyPage />} />
-            <Route path="/academy/course/:courseId" element={<AcademyCoursePage />} />
-            <Route path="/academy/simulations" element={<AcademySimulationsPage />} />
+                {/* Offline Emergency Mode & Sync Queue */}
+                <Route path="/offline" element={<ModernOfflineEmergencyPage />} />
+                <Route path="/offline-mode" element={<ModernOfflineEmergencyPage />} />
 
-            {/* 5. Relief Transparency, Donations & Prototype Hash Verifier */}
-            <Route path="/transparency" element={<TransparencyLedgerPage initialTab="relief" />} />
-            <Route path="/donations" element={<TransparencyLedgerPage initialTab="donations" />} />
-            <Route path="/resource-tracking" element={<TransparencyLedgerPage initialTab="distributions" />} />
-            <Route path="/explorer" element={<TransparencyLedgerPage initialTab="relief" />} />
-            <Route path="/blockchain" element={<TransparencyLedgerPage initialTab="verifier" />} />
-            <Route path="/ledger" element={<TransparencyLedgerPage initialTab="relief" />} />
+                {/* Shelters, Guides, Donations & Transparency */}
+                <Route path="/shelters" element={<SheltersPage />} />
+                <Route path="/resources" element={<SheltersPage />} />
+                <Route path="/guides" element={<DisasterGuidesPage />} />
+                <Route path="/preparedness" element={<DisasterGuidesPage />} />
+                <Route path="/donations" element={<DonationsPage />} />
+                <Route path="/transparency" element={<TransparencyLedgerPage />} />
+                <Route path="/resource-tracking" element={<TransparencyLedgerPage />} />
+                <Route path="/explorer" element={<TransparencyLedgerPage />} />
+                <Route path="/blockchain" element={<TransparencyLedgerPage />} />
+                <Route path="/ledger" element={<TransparencyLedgerPage />} />
 
-            {/* Situational Tools (Weather, WeatherGPT, Regional Map) */}
-            <Route path="/weather" element={<ModernWeatherPage />} />
-            <Route path="/weather-gpt" element={<WeatherGPTRedirect />} />
-            <Route path="/weathergpt" element={<WeatherGPTRedirect />} />
-            <Route path="/map" element={<ModernMapPage />} />
-            <Route path="/affected-areas" element={<ModernMapPage />} />
-
-            {/* Account & Role-Protected Admin Console */}
-            <Route
-              path="/profile"
-              element={
-                <ProtectedRoute>
-                  <ProfilePage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <AdminRoute>
-                  <AdminDashboard />
-                </AdminRoute>
-              }
-            />
-
-            {/* Public Standalone Auth Routes */}
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
-
-            {/* Catch-all fallback renders Home rather than blank route */}
-            <Route
-              path="*"
-              element={
-                <ModernHomePage
-                  onOpenSos={() => setIsSosOpen(true)}
-                  onOpenIncident={() => setIsIncidentOpen(true)}
-                  refreshKey={refreshCount}
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute>
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
                 />
-              }
-            />
-          </Routes>
-        </AnimatePresence>
-        </Suspense>
+                <Route
+                  path="/my-reports"
+                  element={
+                    <ProtectedRoute>
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    <AdminRoute>
+                      <AdminDashboard />
+                    </AdminRoute>
+                  }
+                />
 
-        {/* 4. GLOBAL APPLICATION FOOTER & DEVELOPER CREDIT */}
-        {!isPublicStandalone && <Footer />}
-      </main>
+                {/* Public Standalone Auth Routes */}
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+              </Routes>
+            </AnimatePresence>
+          </Suspense>
 
-      {/* 4. UNIFIED CONVERSATIONAL AI ASSISTANT (LAZY LOADED) */}
-      {!isPublicStandalone && (
-        <Suspense fallback={null}>
-          <GlobalVoiceAssistant />
-        </Suspense>
-      )}
+          {/* 4. GLOBAL APPLICATION FOOTER & DEVELOPER CREDIT */}
+          {!isPublicStandalone && <Footer />}
+        </main>
 
-      {/* 5. PERSISTENT EMERGENCY SOS MODAL */}
-      <ModernSosModal
-        isOpen={isSosOpen}
-        onClose={() => setIsSosOpen(false)}
-        onSosSubmitted={() => setRefreshCount((c) => c + 1)}
-      />
-
-      {/* 6. MODALS FOR FIELD REPORTING & DESKTOP APP DOWNLOAD */}
-      <Suspense fallback={null}>
-        {isIncidentOpen && (
-          <IncidentModal
-            isOpen={isIncidentOpen}
-            onClose={() => setIsIncidentOpen(false)}
-            onIncidentSubmitted={() => setRefreshCount((c) => c + 1)}
-          />
+        {/* 4. UNIFIED CONVERSATIONAL AI ASSISTANT */}
+        {!isPublicStandalone && (
+          <Suspense fallback={null}>
+            <GlobalVoiceAssistant />
+          </Suspense>
         )}
 
-        {isAppModalOpen && (
-          <DesktopAppDownloadModal
-            isOpen={isAppModalOpen}
-            onClose={() => setIsAppModalOpen(false)}
-          />
-        )}
-      </Suspense>
+        {/* 5. PERSISTENT EMERGENCY SOS MODAL */}
+        <ModernSosModal
+          isOpen={isSosOpen}
+          onClose={() => setIsSosOpen(false)}
+          onSosSubmitted={() => setRefreshCount((c) => c + 1)}
+        />
 
-      {/* 7. GLOBAL CITY / LOCATION SELECTOR MODAL */}
-      <CitySelectorModal />
-
-      {/* 8. OPTIONAL QUICK GUIDE */}
-      {!isPublicStandalone && showTour && (
+        {/* 6. MODALS FOR FIELD REPORTING & DESKTOP APP DOWNLOAD */}
         <Suspense fallback={null}>
-          <OnboardingTour
-            isActive={showTour}
-            onComplete={() => setShowTour(false)}
-            onDismiss={() => setShowTour(false)}
-          />
-        </Suspense>
-      )}
+          {isIncidentOpen && (
+            <IncidentModal
+              isOpen={isIncidentOpen}
+              onClose={() => setIsIncidentOpen(false)}
+              onIncidentSubmitted={() => setRefreshCount((c) => c + 1)}
+            />
+          )}
 
-      {/* 9. PWA INSTALL & UPDATE PROMPTS */}
-      <PWAInstallPrompt />
-      <PWAUpdateToast />
-    </div>
+          {isAppModalOpen && (
+            <DesktopAppDownloadModal
+              isOpen={isAppModalOpen}
+              onClose={() => setIsAppModalOpen(false)}
+            />
+          )}
+        </Suspense>
+
+        {/* 7. GLOBAL CITY / LOCATION SELECTOR MODAL */}
+        <CitySelectorModal />
+
+        {/* 8. INTERACTIVE FIRST-VISIT ONBOARDING TOUR */}
+        {!isPublicStandalone && showTour && (
+          <Suspense fallback={null}>
+            <OnboardingTour
+              isActive={showTour}
+              onComplete={() => setShowTour(false)}
+              onDismiss={() => setShowTour(false)}
+            />
+          </Suspense>
+        )}
+
+        {/* 9. PWA INSTALL & UPDATE PROMPTS */}
+        <PWAInstallPrompt />
+        <PWAUpdateToast />
+      </div>
     </VoiceAssistantProvider>
   );
 };
