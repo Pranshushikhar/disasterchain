@@ -13,9 +13,9 @@ const ErrorFallbackView = ({ inline, onReset }) => {
         alignItems: 'center',
         justifyContent: 'center',
         padding: '2rem',
-        background: 'radial-gradient(circle at center, #1c110d 0%, #0c0705 100%)',
-        color: '#ffffff',
-        fontFamily: 'var(--font-sans, system-ui, -apple-system, sans-serif)',
+        background: 'var(--dc-bg, #F1EBDD)',
+        color: 'var(--dc-text, #1E2725)',
+        fontFamily: 'var(--font-main, system-ui, -apple-system, sans-serif)',
       }}
     >
       <div

@@ -13,16 +13,21 @@ import {
 } from 'lucide-react';
 import { createSosRequest } from '../services/api';
 import offlineSyncService from '../services/offlineSyncService';
+import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../i18n/i18n';
 import { useDCLocation } from '../context/LocationContext';
 
 export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { coords: activeCoords } = useDCLocation();
   const [coords, setCoords] = useState(() => ({
     lat: activeCoords?.lat ?? null,
     lon: activeCoords?.lon ?? null,
   }));
+  const [reporterName, setReporterName] = useState('');
+  const [reporterContact, setReporterContact] = useState('');
+  const [sosError, setSosError] = useState('');
   const [gpsStatus, setGpsStatus] = useState('idle'); // 'idle' | 'acquiring' | 'locked' | 'denied' | 'unavailable'
   const [gpsError, setGpsError] = useState('');
   const [beaconStatus, setBeaconStatus] = useState('idle'); // 'idle' | 'confirming' | 'sending' | 'sent' | 'queued_offline'
@@ -53,6 +58,9 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
     if (isOpen) {
       setBeaconStatus('idle');
       setSubmissionMeta(null);
+      setSosError('');
+      setReporterName(user?.name || '');
+      setReporterContact(user?.phone || '');
       submitLockRef.current = false;
       clientRequestIdRef.current = `SOS-WEB-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
       setGpsError('');
@@ -126,6 +134,8 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
     const payload = {
       requestId: reqId,
       clientRequestId: reqId,
+      name: (reporterName || user?.name || '').trim() || 'Citizen Emergency Beacon',
+      contact: (reporterContact || user?.phone || user?.email || '').trim() || 'Callback Unprovided',
       emergencyType: 'Medical & Evacuation Assistance',
       severity: 'Critical',
       location: coords.lat != null && coords.lon != null ? `GPS ${coords.lat}, ${coords.lon}` : 'Coordinates Unconfirmed',
@@ -133,6 +143,8 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
       longitude: coords.lon,
       description: `Urgent distress beacon triggered at [${coords.lat ?? 'Unresolved GPS'}, ${coords.lon ?? 'Unresolved GPS'}]`,
     };
+
+    setSosError('');
 
     // Truthful check: if offline, enqueue locally
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -154,11 +166,16 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
       setBeaconStatus('sent');
       if (onSosSubmitted) onSosSubmitted(savedRecord);
     } catch (err) {
-      // Network/server unreachable: queue locally so no distress attempt is silently lost
-      const queued = offlineSyncService.enqueueEmergency('sos', payload);
-      setSubmissionMeta({ queueId: queued?.queueId, requestId: reqId });
-      setBeaconStatus('queued_offline');
-      if (onSosSubmitted) onSosSubmitted({ ...payload, isOfflineQueued: true, queueId: queued?.queueId });
+      if (!err.response) {
+        // Network/server unreachable: queue locally so no distress attempt is silently lost
+        const queued = offlineSyncService.enqueueEmergency('sos', payload);
+        setSubmissionMeta({ queueId: queued?.queueId, requestId: reqId });
+        setBeaconStatus('queued_offline');
+        if (onSosSubmitted) onSosSubmitted({ ...payload, isOfflineQueued: true, queueId: queued?.queueId });
+      } else {
+        setSosError(err.response?.data?.message || 'Unable to submit distress signal. Please call 112 directly.');
+        setBeaconStatus('confirming');
+      }
     } finally {
       submitLockRef.current = false;
     }
@@ -234,12 +251,13 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
 
         {/* 2. SHARE LOCATION */}
         <button
+          type="button"
           onClick={handleShareLocation}
           className="dc-sos-action-btn secondary"
         >
           <Share2 size={22} />
           <div className="dc-sos-action-text">
-            <span className="dc-sos-primary-label">{t('emergency.enterLocation', 'SHARE LIVE GPS LOCATION')}</span>
+            <span className="dc-sos-primary-label">{t('emergency.shareLocationBtn', 'SHARE LIVE GPS LOCATION')}</span>
             <span className="dc-sos-sub-label">{t('offline.smsDistressDesc', 'Transmit coordinates via WhatsApp / SMS / System')}</span>
           </div>
         </button>
@@ -264,6 +282,41 @@ export default function ModernSosModal({ isOpen, onClose, onSosSubmitted }) {
             <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--dc-text)', lineHeight: 1.45 }}>
               Confirm sending this SOS signal to the DisasterChain coordinator triage log. This does <strong>not</strong> dial 112 automatically — always call 112 directly if you have voice access.
             </p>
+            {sosError && (
+              <div style={{ padding: '6px 10px', borderRadius: '6px', backgroundColor: 'rgba(201, 75, 75, 0.14)', color: 'var(--dc-emergency)', fontSize: '0.78rem', fontWeight: 600 }}>
+                {sosError}
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <label htmlFor="dc-sos-reporter-name" style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--dc-text-secondary)', marginBottom: '2px' }}>
+                  {t('common.fullName', 'Your Name')}
+                </label>
+                <input
+                  id="dc-sos-reporter-name"
+                  type="text"
+                  value={reporterName}
+                  onChange={(e) => setReporterName(e.target.value)}
+                  placeholder="Optional name"
+                  className="dc-auth-input"
+                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-medium)', background: 'var(--dc-elevated, #FFFDF8)', fontSize: '0.78rem', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div>
+                <label htmlFor="dc-sos-reporter-contact" style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--dc-text-secondary)', marginBottom: '2px' }}>
+                  {t('common.contact', 'Callback Phone')}
+                </label>
+                <input
+                  id="dc-sos-reporter-contact"
+                  type="tel"
+                  value={reporterContact}
+                  onChange={(e) => setReporterContact(e.target.value)}
+                  placeholder="Optional phone"
+                  className="dc-auth-input"
+                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-medium)', background: 'var(--dc-elevated, #FFFDF8)', fontSize: '0.78rem', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
             <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
               <button
                 type="button"

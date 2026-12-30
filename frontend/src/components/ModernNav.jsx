@@ -833,7 +833,10 @@ export default function ModernNav({ onOpenSos, onReplayIntro, onOpenAppModal, on
                   <div style={{ position: 'relative', marginBottom: 10 }}>
                     <Search size={14} style={{ position: 'absolute', left: 10, top: 9, color: 'var(--text-muted)' }} />
                     <input
+                      id="dc-settings-lang-search"
                       type="text"
+                      aria-label={t('common.searchLanguage', 'Search language')}
+                      className="dc-auth-input"
                       value={langSearch}
                       onChange={(e) => setLangSearch(e.target.value)}
                       placeholder={t('common.searchLanguage', 'Search language (e.g. Hindi, Punjabi, Bengali, Tamil)...')}
@@ -841,10 +844,9 @@ export default function ModernNav({ onOpenSos, onReplayIntro, onOpenAppModal, on
                         width: '100%',
                         padding: '7px 12px 7px 32px',
                         borderRadius: 8,
-                        border: '1px solid var(--border-subtle)',
+                        border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
                         background: 'var(--dc-surface)',
                         fontSize: '0.82rem',
-                        outline: 'none',
                         boxSizing: 'border-box',
                       }}
                     />

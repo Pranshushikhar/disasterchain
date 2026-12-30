@@ -179,6 +179,7 @@ const ForgotPasswordPage = () => {
           <form onSubmit={handleSubmit}>
             <div style={{ marginBottom: '1.25rem' }}>
               <label
+                htmlFor="dc-forgot-email"
                 style={{
                   display: 'block',
                   fontSize: '0.78rem',
@@ -190,8 +191,11 @@ const ForgotPasswordPage = () => {
                 Registered Email Address
               </label>
               <input
+                id="dc-forgot-email"
                 type="email"
+                autoComplete="email"
                 required
+                className="dc-auth-input"
                 style={{
                   width: '100%',
                   padding: '10px 14px',
@@ -200,7 +204,6 @@ const ForgotPasswordPage = () => {
                   backgroundColor: 'var(--dc-surface, #F8F5EE)',
                   color: 'var(--dc-text, #1E2725)',
                   fontSize: '0.88rem',
-                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
                 value={email}

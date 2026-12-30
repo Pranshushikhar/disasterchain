@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './i18n/i18n';
 import { LocationProvider } from './context/LocationContext';
@@ -324,6 +324,14 @@ const AppLayout = () => {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+                {/* 404 Route Fallback */}
+                <Route
+                  path="*"
+                  element={
+                    <NotFoundRecoveryView onOpenSos={() => setIsSosOpen(true)} />
+                  }
+                />
               </Routes>
             </AnimatePresence>
           </Suspense>
@@ -397,6 +405,87 @@ const WeatherGPTRedirect = () => {
   return null;
 };
 
+const NotFoundRecoveryView = ({ onOpenSos }) => {
+  const navigate = useNavigate();
+  return (
+    <div
+      className="dc-home-clean-page"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '62vh',
+        padding: '2rem 1.25rem',
+      }}
+    >
+      <div
+        className="spatial-panel"
+        style={{
+          maxWidth: '520px',
+          width: '100%',
+          background: 'var(--dc-elevated, #FFFDF8)',
+          border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
+          borderRadius: '16px',
+          padding: '2rem',
+          textAlign: 'center',
+          boxShadow: 'var(--shadow-md)',
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.72rem',
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            color: 'var(--dc-earth-green, #496B5A)',
+            textTransform: 'uppercase',
+            marginBottom: '0.45rem',
+          }}
+        >
+          ROUTE NOT FOUND · 404
+        </div>
+        <h1
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: '1.65rem',
+            fontWeight: 800,
+            color: 'var(--dc-text, #1E2725)',
+            margin: '0 0 0.65rem 0',
+          }}
+        >
+          This emergency sector page could not be found
+        </h1>
+        <p
+          style={{
+            color: 'var(--dc-text-secondary, #65706B)',
+            fontSize: '0.9rem',
+            lineHeight: 1.5,
+            marginBottom: '1.5rem',
+          }}
+        >
+          The requested URL may have moved or been mistyped. Return to the main dashboard or open immediate emergency tools below.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}>
+          <button type="button" onClick={() => navigate('/')} className="btn btn-primary">
+            Return to Home
+          </button>
+          <button type="button" onClick={() => navigate('/shelters')} className="btn btn-secondary">
+            Shelters Directory
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSos}
+            className="btn"
+            style={{ background: 'var(--dc-emergency, #C94B4B)', color: '#FFFDF8', border: 'none' }}
+          >
+            Emergency SOS
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -407,7 +496,9 @@ export default function App() {
               <EnvironmentProvider>
                 <Router>
                   <WeatherGPTProvider>
-                    <AppLayout />
+                    <MotionConfig reducedMotion="user">
+                      <AppLayout />
+                    </MotionConfig>
                   </WeatherGPTProvider>
                 </Router>
               </EnvironmentProvider>

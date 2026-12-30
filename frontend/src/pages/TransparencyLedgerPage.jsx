@@ -431,11 +431,12 @@ export default function TransparencyLedgerPage() {
               gap: '1rem',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '260px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '240px' }}>
               <input
                 type="text"
+                aria-label={t('common.search', 'Search blockchain ledger records')}
                 className="form-input"
-                style={{ width: '100%', maxWidth: '360px', padding: '0.55rem 0.85rem', fontSize: '0.85rem' }}
+                style={{ width: '100%', maxWidth: '360px', padding: '0.55rem 0.85rem', fontSize: '0.85rem', background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))' }}
                 placeholder={t('common.search', 'Search by Txn ID, hash, donor, destination, resource...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -453,10 +454,12 @@ export default function TransparencyLedgerPage() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)', fontWeight: 600 }}>Filter:</span>
+              <label htmlFor="dc-ledger-entity-filter" style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)', fontWeight: 600 }}>Filter:</label>
               <select
+                id="dc-ledger-entity-filter"
+                aria-label="Filter blockchain transactions by type"
                 className="form-select"
-                style={{ width: 'auto', padding: '0.5rem 0.85rem', fontSize: '0.85rem' }}
+                style={{ width: 'auto', minWidth: '175px', padding: '0.5rem 0.85rem', fontSize: '0.85rem', background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))' }}
                 value={filterEntity}
                 onChange={(e) => setFilterEntity(e.target.value)}
               >
@@ -653,11 +656,12 @@ export default function TransparencyLedgerPage() {
               gap: '1rem',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '260px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '240px' }}>
               <input
                 type="text"
+                aria-label={t('common.search', 'Search verified incident reports')}
                 className="form-input"
-                style={{ width: '100%', maxWidth: '360px', padding: '0.55rem 0.85rem', fontSize: '0.85rem' }}
+                style={{ width: '100%', maxWidth: '360px', padding: '0.55rem 0.85rem', fontSize: '0.85rem', background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))' }}
                 placeholder={t('common.search', 'Search verified hazards by title, location, type, or ID...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -675,10 +679,12 @@ export default function TransparencyLedgerPage() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)', fontWeight: 600 }}>Status:</span>
+              <label htmlFor="dc-ledger-incident-filter" style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)', fontWeight: 600 }}>Status:</label>
               <select
+                id="dc-ledger-incident-filter"
+                aria-label="Filter verified incidents by verification status"
                 className="form-select"
-                style={{ width: 'auto', padding: '0.5rem 0.85rem', fontSize: '0.85rem' }}
+                style={{ width: 'auto', minWidth: '175px', padding: '0.5rem 0.85rem', fontSize: '0.85rem', background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))' }}
                 value={incidentFilter}
                 onChange={(e) => setIncidentFilter(e.target.value)}
               >

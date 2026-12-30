@@ -493,7 +493,17 @@ export default function LivingEnvironment() {
       animFrameRef.current = requestAnimationFrame(render);
     };
 
-    animFrameRef.current = requestAnimationFrame(render);
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      bgCtx.clearRect(0, 0, width, height);
+      fgCtx.clearRect(0, 0, width, height);
+    } else {
+      animFrameRef.current = requestAnimationFrame(render);
+    }
 
     return () => {
       window.removeEventListener('resize', handleResize);

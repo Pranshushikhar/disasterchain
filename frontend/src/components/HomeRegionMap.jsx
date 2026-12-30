@@ -87,7 +87,7 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
         />
         <MapRecenter center={[coords.lat, coords.lon]} />
 
-        <Marker position={[coords.lat, coords.lon]} icon={userPinIcon}>
+        <Marker position={[coords.lat, coords.lon]} icon={userPinIcon} interactive={false} keyboard={false}>
           <Popup>
             <div className="dc-map-popup-clean">
               <strong>Selected Location</strong>
@@ -104,7 +104,7 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
           const occ = Number(s.occupancy) || 0;
           const hasCap = !isNaN(cap) && cap > 0;
           return (
-            <Marker key={s._id || `s-${idx}`} position={[sLat, sLon]} icon={shelterPinIcon}>
+            <Marker key={s._id || `s-${idx}`} position={[sLat, sLon]} icon={shelterPinIcon} title={s.name || 'Relief Shelter'}>
               <Popup>
                 <div className="dc-map-popup-clean">
                   <strong>{s.name}</strong>
@@ -131,7 +131,7 @@ const HomeRegionMap = React.memo(function HomeRegionMap({
             inc.verificationStatus === 'Community Corroborated' ||
             inc.status === 'Resolved';
           return (
-            <Marker key={inc._id || `inc-${idx}`} position={[iLat, iLon]} icon={incidentPinIcon}>
+            <Marker key={inc._id || `inc-${idx}`} position={[iLat, iLon]} icon={incidentPinIcon} title={inc.title || 'Field Incident'}>
               <Popup>
                 <div className="dc-map-popup-clean">
                   <strong>{inc.title}</strong>
