@@ -88,67 +88,69 @@ export default function SourceBadge({
           align-items: center;
           font-family: var(--font-mono, "JetBrains Mono", monospace);
           font-size: 0.68rem;
-          color: #A49F93;
+          color: var(--dc-text-secondary, #65706B);
           user-select: none;
         }
 
         .dc-source-pill {
           display: inline-flex;
           align-items: center;
+          flex-wrap: wrap;
           gap: 0.35rem;
-          background: rgba(24, 26, 24, 0.85);
-          border: 1px solid rgba(242, 238, 231, 0.08);
-          padding: 0.2rem 0.5rem;
-          border-radius: 3px;
+          background: var(--dc-surface-2, #EFE9DC);
+          border: 1px solid var(--border-medium, rgba(30, 39, 37, 0.14));
+          padding: 0.22rem 0.6rem;
+          border-radius: 999px;
           cursor: pointer;
-          transition: border-color 0.15s ease;
+          transition: border-color 0.15s ease, background-color 0.15s ease;
         }
 
         .dc-source-badge-wrap:hover .dc-source-pill {
-          border-color: rgba(242, 238, 231, 0.2);
+          background: var(--dc-elevated, #FFFDF8);
+          border-color: var(--dc-earth-green, #496B5A);
         }
 
         .dc-source-dot {
-          width: 5px;
-          height: 5px;
+          width: 6px;
+          height: 6px;
           border-radius: 50%;
           flex-shrink: 0;
         }
 
         .dc-source-label {
-          font-weight: 600;
-          color: #E9E5DC;
-          letter-spacing: 0.04em;
+          font-weight: 700;
+          color: var(--dc-text, #1E2725);
+          letter-spacing: 0.03em;
         }
 
         .dc-source-divider {
-          color: rgba(242, 238, 231, 0.2);
+          color: var(--dc-text-muted, #8C938E);
         }
 
         .dc-source-conf {
-          font-weight: 600;
+          font-weight: 700;
         }
 
         .dc-source-time {
-          color: #7A756D;
+          color: var(--dc-text-secondary, #65706B);
         }
 
         .dc-source-badge-wrap.compact .dc-source-pill {
-          padding: 0.12rem 0.35rem;
-          font-size: 0.62rem;
+          padding: 0.18rem 0.55rem;
+          font-size: 0.66rem;
         }
 
         .dc-source-popover {
           position: absolute;
-          bottom: calc(100% + 6px);
+          top: calc(100% + 6px);
           left: 0;
           z-index: 1000;
           width: 260px;
-          background: #181A18;
-          border: 1px solid rgba(242, 238, 231, 0.16);
-          border-radius: 4px;
-          padding: 0.65rem;
-          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+          background: var(--dc-elevated, #FFFDF8);
+          border: 1px solid var(--border-medium, rgba(30, 39, 37, 0.16));
+          border-radius: 8px;
+          padding: 0.7rem;
+          box-shadow: var(--shadow-md, 0 8px 24px rgba(30, 39, 37, 0.12));
           pointer-events: none;
           animation: popoverFadeIn 0.15s ease-out;
         }
@@ -157,15 +159,15 @@ export default function SourceBadge({
           font-size: 0.65rem;
           font-weight: 700;
           letter-spacing: 0.08em;
-          color: #D66A35;
+          color: var(--dc-clay, #B86F52);
           margin-bottom: 0.25rem;
         }
 
         .popover-body {
-          font-family: var(--font-sans, -apple-system, sans-serif);
-          font-size: 0.72rem;
-          line-height: 1.35;
-          color: #E9E5DC;
+          font-family: var(--font-main, -apple-system, sans-serif);
+          font-size: 0.74rem;
+          line-height: 1.4;
+          color: var(--dc-text, #1E2725);
           margin: 0 0 0.45rem 0;
         }
 
@@ -173,14 +175,14 @@ export default function SourceBadge({
           display: flex;
           flex-wrap: wrap;
           gap: 0.5rem;
-          font-size: 0.62rem;
-          color: #7A756D;
-          border-top: 1px solid rgba(242, 238, 231, 0.08);
+          font-size: 0.64rem;
+          color: var(--dc-text-secondary, #65706B);
+          border-top: 1px solid var(--border-subtle, rgba(30, 39, 37, 0.08));
           padding-top: 0.35rem;
         }
 
         .demo-tag {
-          color: #C69A3A;
+          color: var(--dc-warning, #C38A35);
           font-weight: 700;
         }
 

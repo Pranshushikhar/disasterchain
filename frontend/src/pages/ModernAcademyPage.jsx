@@ -302,6 +302,7 @@ export default function ModernAcademyPage() {
                 <Search size={18} className="dc-search-icon" />
                 <input
                   type="text"
+                  aria-label={t('academy.searchPlaceholder', 'Search emergency courses')}
                   placeholder={t('academy.searchPlaceholder', 'Search 15 emergency courses (e.g. Earthquake, CPR, Water, Flood)...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

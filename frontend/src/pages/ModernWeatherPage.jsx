@@ -24,6 +24,7 @@ import { useTranslation } from '../i18n/i18n';
 import {
   translateWeatherConditionText,
   translateAqiStatus,
+  getWeatherCondition,
 } from '../utils/weatherUtils';
 
 export default function ModernWeatherPage() {
@@ -46,15 +47,15 @@ export default function ModernWeatherPage() {
   const [lastUpdated, setLastUpdated] = useState(null);
 
   const [current, setCurrent] = useState({
-    temp: 26,
-    condition: 'Partly Cloudy',
-    feelsLike: 27,
-    humidity: 55,
-    windSpeed: 12,
-    rainProb: 15,
-    uvIndex: 5,
-    aqi: 65,
-    aqiStatus: 'Moderate',
+    temp: null,
+    condition: null,
+    feelsLike: null,
+    humidity: null,
+    windSpeed: null,
+    rainProb: null,
+    uvIndex: null,
+    aqi: null,
+    aqiStatus: null,
   });
 
   const [timeline, setTimeline] = useState([]);
@@ -74,59 +75,125 @@ export default function ModernWeatherPage() {
       if (!data) throw new Error('No weather data received');
 
       const cur = data.current || {};
-      const curTemp = Math.round(cur.temperature_2m ?? cur.temperature ?? 26);
-      const rainProb =
+      const wCode = cur.weatherCode ?? cur.weather_code;
+      const derivedCond = wCode != null ? getWeatherCondition(wCode, t)?.label : null;
+      const rawTemp = cur.temperature ?? cur.temperature_2m;
+      const curTemp = rawTemp != null && !isNaN(Number(rawTemp)) ? Math.round(Number(rawTemp)) : null;
+
+      const hourlyArr = Array.isArray(data.forecast?.hourly) ? data.forecast.hourly : null;
+      const rawRain =
+        hourlyArr?.[0]?.precipitationProbability ??
         data.hourly?.precipitation_probability?.[0] ??
+        cur.precipitationProbability ??
         cur.precipitation_probability ??
-        15;
+        null;
+      const rainProbVal = rawRain != null && !isNaN(Number(rawRain)) ? Math.round(Number(rawRain)) : null;
+
+      const rawFeels = cur.apparentTemperature ?? cur.apparent_temperature;
+      const feelsLikeVal =
+        rawFeels != null && !isNaN(Number(rawFeels)) ? Math.round(Number(rawFeels)) : curTemp;
+      const rawHum = cur.relativeHumidity ?? cur.relative_humidity_2m;
+      const humidityVal = rawHum != null && !isNaN(Number(rawHum)) ? Math.round(Number(rawHum)) : null;
+      const rawWind = cur.windSpeed ?? cur.wind_speed_10m;
+      const windVal = rawWind != null && !isNaN(Number(rawWind)) ? Math.round(Number(rawWind)) : null;
+      const rawUv = cur.uvIndex ?? cur.uv_index;
+      const uvVal = rawUv != null && !isNaN(Number(rawUv)) ? Math.round(Number(rawUv)) : null;
+
+      const aqiObj = data.airQuality || data.aqi || {};
+      const rawAqi = aqiObj.europeanAqi ?? aqiObj.aqi ?? cur.aqi ?? null;
+      const aqiVal = rawAqi != null && !isNaN(Number(rawAqi)) ? Math.round(Number(rawAqi)) : null;
+      const rawAqiStatus =
+        aqiObj.severity ||
+        aqiObj.status ||
+        (aqiVal != null
+          ? aqiVal <= 20
+            ? 'Good'
+            : aqiVal <= 40
+            ? 'Fair'
+            : aqiVal <= 60
+            ? 'Moderate'
+            : aqiVal <= 80
+            ? 'Poor'
+            : 'Unhealthy'
+          : null);
 
       setCurrent({
         temp: curTemp,
-        condition: data.conditionText || cur.weather_code_text || 'Partly Cloudy',
-        feelsLike: Math.round(cur.apparent_temperature ?? cur.apparentTemperature ?? curTemp),
-        humidity: Math.round(cur.relative_humidity_2m ?? cur.relativeHumidity ?? 55),
-        windSpeed: Math.round(cur.wind_speed_10m ?? cur.windSpeed ?? 12),
-        rainProb: rainProb,
-        uvIndex: Math.round(cur.uv_index ?? cur.uvIndex ?? 5),
-        aqi: data.aqi?.aqi ?? cur.aqi ?? 65,
-        aqiStatus: data.aqi?.status || (data.aqi?.aqi > 100 ? 'Unhealthy' : 'Moderate'),
+        condition: data.conditionText || cur.conditionText || cur.weather_code_text || derivedCond || null,
+        feelsLike: feelsLikeVal,
+        humidity: humidityVal,
+        windSpeed: windVal,
+        rainProb: rainProbVal,
+        uvIndex: uvVal,
+        aqi: aqiVal,
+        aqiStatus: rawAqiStatus,
       });
 
-      // Parse hourly timeline (next 8 hours)
-      if (data.hourly?.time) {
+      // Parse hourly timeline (supports normalized forecast.hourly[] and raw hourly arrays)
+      if (hourlyArr && hourlyArr.length > 0) {
+        const items = hourlyArr.slice(0, 8).map((slot, i) => {
+          const hourDate = new Date(slot.time);
+          const hh = isNaN(hourDate.getTime()) ? `${i}h` : `${String(hourDate.getHours()).padStart(2, '0')}:00`;
+          return {
+            time: i === 0 ? t('common.now', 'Now') : hh,
+            temp: slot.temperature != null ? Math.round(Number(slot.temperature)) : curTemp,
+            rain: slot.precipitationProbability != null ? Math.round(Number(slot.precipitationProbability)) : 0,
+            wind: slot.windSpeed != null ? Math.round(Number(slot.windSpeed)) : (windVal ?? 0),
+          };
+        });
+        setTimeline(items);
+      } else if (data.hourly?.time) {
         const items = [];
         for (let i = 0; i < Math.min(8, data.hourly.time.length); i++) {
           const hourDate = new Date(data.hourly.time[i]);
           items.push({
-            time: i === 0 ? t('common.now', 'Now') : `${hourDate.getHours()}:00`,
-            temp: Math.round(data.hourly.temperature_2m?.[i] ?? curTemp),
-            rain: data.hourly.precipitation_probability?.[i] ?? 10,
-            wind: Math.round(data.hourly.wind_speed_10m?.[i] ?? 12),
+            time: i === 0 ? t('common.now', 'Now') : `${String(hourDate.getHours()).padStart(2, '0')}:00`,
+            temp: Math.round(data.hourly.temperature_2m?.[i] ?? curTemp ?? 0),
+            rain: data.hourly.precipitation_probability?.[i] ?? 0,
+            wind: Math.round(data.hourly.wind_speed_10m?.[i] ?? windVal ?? 0),
           });
         }
         if (items.length > 0) setTimeline(items);
       }
 
-      // Parse 5-day daily forecast
-      if (data.daily?.time) {
+      // Parse 5-day daily forecast (supports normalized forecast.daily[] and raw daily arrays)
+      const dayNames = [
+        t('common.sun', 'Sun'),
+        t('common.mon', 'Mon'),
+        t('common.tue', 'Tue'),
+        t('common.wed', 'Wed'),
+        t('common.thu', 'Thu'),
+        t('common.fri', 'Fri'),
+        t('common.sat', 'Sat'),
+      ];
+      const dailyArr = Array.isArray(data.forecast?.daily) ? data.forecast.daily : null;
+      if (dailyArr && dailyArr.length > 0) {
+        const days = dailyArr.slice(0, 5).map((item, i) => {
+          const d = new Date(item.date);
+          const dayCond =
+            item.conditionText ||
+            (item.weatherCode != null ? getWeatherCondition(item.weatherCode, t)?.label : null) ||
+            derivedCond ||
+            'Forecast';
+          return {
+            day: i === 0 ? t('common.today', 'Today') : (isNaN(d.getTime()) ? `Day ${i + 1}` : dayNames[d.getDay()]),
+            high: item.tempMax != null ? Math.round(Number(item.tempMax)) : curTemp,
+            low: item.tempMin != null ? Math.round(Number(item.tempMin)) : curTemp,
+            condition: dayCond,
+            rainProb: item.precipitationProbabilityMax != null ? Math.round(Number(item.precipitationProbabilityMax)) : 0,
+          };
+        });
+        setForecast(days);
+      } else if (data.daily?.time) {
         const days = [];
-        const dayNames = [
-          t('common.sun', 'Sun'),
-          t('common.mon', 'Mon'),
-          t('common.tue', 'Tue'),
-          t('common.wed', 'Wed'),
-          t('common.thu', 'Thu'),
-          t('common.fri', 'Fri'),
-          t('common.sat', 'Sat'),
-        ];
         for (let i = 0; i < Math.min(5, data.daily.time.length); i++) {
           const d = new Date(data.daily.time[i]);
           days.push({
             day: i === 0 ? t('common.today', 'Today') : dayNames[d.getDay()],
-            high: Math.round(data.daily.temperature_2m_max?.[i] ?? curTemp + 2),
-            low: Math.round(data.daily.temperature_2m_min?.[i] ?? curTemp - 4),
-            condition: data.daily.conditionText?.[i] || cur.weather_code_text || 'Partly Cloudy',
-            rainProb: data.daily.precipitation_probability_max?.[i] ?? 20,
+            high: Math.round(data.daily.temperature_2m_max?.[i] ?? (curTemp ?? 0) + 2),
+            low: Math.round(data.daily.temperature_2m_min?.[i] ?? (curTemp ?? 0) - 4),
+            condition: data.daily.conditionText?.[i] || cur.weather_code_text || derivedCond || 'Forecast',
+            rainProb: data.daily.precipitation_probability_max?.[i] ?? 0,
           });
         }
         if (days.length > 0) setForecast(days);
@@ -150,26 +217,26 @@ export default function ModernWeatherPage() {
     loadWeather();
   }, [loadWeather]);
 
-  const isHighRisk = current.rainProb >= 65 || current.windSpeed >= 35;
-  const isModerateRisk = current.rainProb >= 40 || current.windSpeed >= 22;
+  const isHighRisk = (current.rainProb ?? 0) >= 65 || (current.windSpeed ?? 0) >= 35;
+  const isModerateRisk = (current.rainProb ?? 0) >= 40 || (current.windSpeed ?? 0) >= 22;
 
   // Practical recommendation based on real forecast
   const practicalAdvice = useMemo(() => {
-    if (current.rainProb >= 60) {
+    if ((current.rainProb ?? 0) >= 60) {
       return {
         clothing: t('weather.rainClothing', 'Waterproof jacket or compact umbrella recommended.'),
         commute: t('weather.rainCommute', 'Elevated surface water potential in road underpasses.'),
         outdoor: t('weather.rainOutdoor', 'Hold off outdoor electrical or terrace work.'),
       };
     }
-    if (current.temp >= 33) {
+    if (current.temp != null && current.temp >= 33) {
       return {
         clothing: t('weather.hotClothing', 'Lightweight, loose-fitting, breathable light fabrics.'),
         commute: t('weather.hotCommute', 'Ensure vehicle radiator coolant is topped up.'),
         outdoor: t('weather.hotOutdoor', 'Avoid strenuous physical exertion between 12 PM – 3 PM.'),
       };
     }
-    if (current.temp <= 14) {
+    if (current.temp != null && current.temp <= 14) {
       return {
         clothing: t('weather.coldClothing', 'Thermal layers and an outer windbreaker.'),
         commute: t('weather.coldCommute', 'Allow vehicle warm-up and watch for early morning mist.'),
@@ -225,28 +292,44 @@ export default function ModernWeatherPage() {
         <header className="dc-weather-hero">
           <div className="dc-weather-hero-top">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <div
+              <button
+                type="button"
                 onClick={openCitySelector}
+                className="dc-weather-loc-btn"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 6,
+                  flexWrap: 'wrap',
+                  gap: 8,
                   cursor: 'pointer',
-                  padding: '4px 10px',
-                  borderRadius: 8,
+                  padding: '6px 12px',
+                  borderRadius: 10,
                   background: 'var(--dc-surface)',
-                  border: '1px solid var(--border-subtle)',
+                  border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
+                  color: 'inherit',
+                  textAlign: 'left',
                 }}
                 title={t('common.selectLocation', 'Click to change city')}
+                aria-label={`${locationName}. ${t('common.change', 'Change city')}`}
               >
-                <MapPin size={14} color="var(--dc-earth-green)" />
-                <span className="dc-weather-city" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>
+                <MapPin size={14} color="var(--dc-earth-green)" style={{ flexShrink: 0 }} />
+                <span className="dc-weather-city" style={{ margin: 0, fontSize: '1.18rem', fontWeight: 700 }}>
                   {locationName}
                 </span>
-                <span style={{ fontSize: '0.78rem', color: 'var(--dc-earth-green)', fontWeight: 600, marginLeft: 4 }}>
-                  [{t('common.change', 'Change')}]
+                <span
+                  style={{
+                    fontSize: '0.74rem',
+                    color: 'var(--dc-forest, #263F35)',
+                    background: 'var(--dc-surface-2, #EFE9DC)',
+                    border: '1px solid var(--border-subtle, rgba(30, 39, 37, 0.1))',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {t('common.change', 'Change')}
                 </span>
-              </div>
+              </button>
 
               {isGpsLocked && (
                 <span className="dc-gps-pill" title="Live GPS Lock">
@@ -280,11 +363,19 @@ export default function ModernWeatherPage() {
           </div>
 
           <div className="dc-weather-temp-display">
-            <span className="dc-weather-big-temp">{current.temp}°C</span>
+            <span className="dc-weather-big-temp">{current.temp != null ? `${current.temp}°C` : '—°C'}</span>
             <div className="dc-weather-condition-col">
-              <span className="dc-weather-condition-title">{translateWeatherConditionText(current.condition, t)}</span>
+              <span className="dc-weather-condition-title">
+                {current.condition
+                  ? translateWeatherConditionText(current.condition, t)
+                  : loading
+                  ? t('common.syncing', 'Syncing Open-Meteo telemetry...')
+                  : t('weather.unavailable', 'Telemetry unavailable')}
+              </span>
               <span className="dc-weather-feels">
-                {t('weather.feelsLike', 'Feels like')} {current.feelsLike}°C
+                {current.feelsLike != null
+                  ? `${t('weather.feelsLike', 'Feels like')} ${current.feelsLike}°C`
+                  : t('weather.sourceOpenMeteo', 'Open-Meteo Live Feed')}
               </span>
             </div>
           </div>
@@ -299,7 +390,11 @@ export default function ModernWeatherPage() {
             <span className="dc-contacts-caption">{t('weather.next8Hours', 'Next 8 Hours')}</span>
           </div>
           <div className="dc-timeline-scroll">
-            {timeline.map((slot, idx) => (
+            {timeline.length === 0 ? (
+              <div style={{ padding: '1rem', fontSize: '0.84rem', color: 'var(--dc-text-secondary)' }}>
+                {loading ? t('common.syncing', 'Syncing hourly atmospheric timeline...') : t('weather.hourlyUnavailable', 'Hourly timeline currently unavailable.')}
+              </div>
+            ) : timeline.map((slot, idx) => (
               <div
                 key={idx}
                 className={`dc-timeline-slot ${idx === 0 ? 'active' : ''}`}
@@ -422,11 +517,15 @@ export default function ModernWeatherPage() {
                 {t('weather.airQuality', 'Air Quality Index (EAQI)')}
               </span>
               <div className="dc-aqi-number-row">
-                <span className="dc-aqi-number">{current.aqi}</span>
-                <span className="dc-aqi-label">{translateAqiStatus(current.aqiStatus, t)}</span>
+                <span className="dc-aqi-number">{current.aqi != null ? current.aqi : '—'}</span>
+                <span className="dc-aqi-label">
+                  {current.aqiStatus ? translateAqiStatus(current.aqiStatus, t) : (loading ? t('common.syncing', 'Syncing...') : t('common.notAvailable', 'N/A'))}
+                </span>
               </div>
               <p className="dc-stat-desc">
-                {current.aqi <= 50
+                {current.aqi == null
+                  ? t('weather.aqiUnavailable', 'Syncing regional European Air Quality Index telemetry.')
+                  : current.aqi <= 50
                   ? t('weather.aqiGood', 'Air quality is satisfactory with minimal pollution risk.')
                   : current.aqi <= 100
                   ? t(
@@ -445,7 +544,7 @@ export default function ModernWeatherPage() {
                 <div className="dc-vital-item">
                   <Droplets size={16} className="dc-vital-icon water" />
                   <div>
-                    <span className="dc-vital-val">{current.humidity}%</span>
+                    <span className="dc-vital-val">{current.humidity != null ? `${current.humidity}%` : '—'}</span>
                     <span className="dc-vital-lbl">
                       {t('weather.humidity', 'Relative Humidity')}
                     </span>
@@ -454,7 +553,7 @@ export default function ModernWeatherPage() {
                 <div className="dc-vital-item">
                   <Wind size={16} className="dc-vital-icon forest" />
                   <div>
-                    <span className="dc-vital-val">{current.windSpeed} km/h</span>
+                    <span className="dc-vital-val">{current.windSpeed != null ? `${current.windSpeed} km/h` : '—'}</span>
                     <span className="dc-vital-lbl">
                       {t('weather.windSpeed', 'Wind Velocity')}
                     </span>
@@ -463,7 +562,7 @@ export default function ModernWeatherPage() {
                 <div className="dc-vital-item">
                   <Sun size={16} className="dc-vital-icon amber" />
                   <div>
-                    <span className="dc-vital-val">{current.uvIndex} / 11</span>
+                    <span className="dc-vital-val">{current.uvIndex != null ? `${current.uvIndex} / 11` : '—'}</span>
                     <span className="dc-vital-lbl">
                       {t('weather.uvIndex', 'UV Radiation Index')}
                     </span>
@@ -480,7 +579,11 @@ export default function ModernWeatherPage() {
             {t('weather.dailyForecast', '5-Day Forecast Outlook')}
           </h2>
           <div className="dc-forecast-list">
-            {forecast.map((item, idx) => (
+            {forecast.length === 0 ? (
+              <div style={{ padding: '1rem', fontSize: '0.84rem', color: 'var(--dc-text-secondary)' }}>
+                {loading ? t('common.syncing', 'Syncing 5-day forecast outlook...') : t('weather.dailyUnavailable', 'Daily forecast currently unavailable.')}
+              </div>
+            ) : forecast.map((item, idx) => (
               <div key={idx} className="dc-forecast-row">
                 <span className="dc-forecast-day">{item.day}</span>
                 <div className="dc-forecast-condition">

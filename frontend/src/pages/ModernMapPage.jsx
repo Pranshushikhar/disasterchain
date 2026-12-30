@@ -213,7 +213,7 @@ export default function ModernMapPage() {
           />
 
           {/* User Location Pin */}
-          <Marker position={center} icon={icons.user}>
+          <Marker position={center} icon={icons.user} interactive={false} keyboard={false}>
             <Popup>
               <strong>{t('map.userLocation', 'Your Approximate Location')}</strong>
             </Popup>
@@ -226,6 +226,7 @@ export default function ModernMapPage() {
                 key={h.id}
                 position={h.coords}
                 icon={icons.hazard}
+                title={h.title || 'Hazard Event'}
                 eventHandlers={{
                   click: () => setSelectedEntity(h),
                 }}
@@ -239,6 +240,7 @@ export default function ModernMapPage() {
                 key={inc.id}
                 position={inc.coords}
                 icon={icons.incident}
+                title={inc.title || 'Reported Incident'}
                 eventHandlers={{
                   click: () => setSelectedEntity(inc),
                 }}
@@ -252,6 +254,7 @@ export default function ModernMapPage() {
                 key={s.id}
                 position={s.coords}
                 icon={icons.shelter}
+                title={s.title || 'Relief Shelter'}
                 eventHandlers={{
                   click: () => setSelectedEntity(s),
                 }}

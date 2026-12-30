@@ -155,25 +155,25 @@ const SheltersPage = () => {
       <div className="grid-cols-4">
         <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
           <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.availableBeds').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: 'var(--dc-forest, #263F35)' }}>{totalAvailableBeds.toLocaleString()}</div>
+          <div className="telemetry-num" style={{ color: 'var(--dc-forest, #263F35)' }}>{loading ? '—' : totalAvailableBeds.toLocaleString()}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('common.open')}</div>
         </div>
 
         <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
           <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.totalCapacity').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: '#4F8060' }}>{totalCapacity.toLocaleString()}</div>
+          <div className="telemetry-num" style={{ color: '#4F8060' }}>{loading ? '—' : totalCapacity.toLocaleString()}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.totalCapacity')}</div>
         </div>
 
         <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
           <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.availableSafeHavens').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: '#C38A35' }}>{openSheltersCount} / {shelters.length}</div>
+          <div className="telemetry-num" style={{ color: '#C38A35' }}>{loading ? '—' : `${openSheltersCount} / ${shelters.length}`}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('common.active')}</div>
         </div>
 
         <div className="telemetry-widget" style={{ background: 'var(--dc-surface, #F8F5EE)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.2))', borderRadius: '12px' }}>
           <span className="micro-label" style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.capacityRate').toUpperCase()}</span>
-          <div className="telemetry-num" style={{ color: avgOccupancyRate > 80 ? '#C94B4B' : 'var(--dc-text, #1E2725)' }}>{avgOccupancyRate}%</div>
+          <div className="telemetry-num" style={{ color: avgOccupancyRate > 80 ? '#C94B4B' : 'var(--dc-text, #1E2725)' }}>{loading ? '—' : `${avgOccupancyRate}%`}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{t('shelters.occupancy')}</div>
         </div>
       </div>
@@ -234,7 +234,7 @@ const SheltersPage = () => {
 
       {/* Filter and Search Bar */}
       <div
-        className="spatial-panel"
+        className="spatial-panel dc-filter-toolbar"
         style={{
           padding: '1rem 1.5rem',
           background: 'var(--dc-surface, #F8F5EE)',
@@ -249,8 +249,9 @@ const SheltersPage = () => {
       >
         <input
           type="text"
+          aria-label={t('shelters.searchShelters', 'Search shelters')}
           className="form-input"
-          style={{ maxWidth: '280px', padding: '0.45rem 0.85rem', fontSize: '0.82rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
+          style={{ flex: '1 1 260px', maxWidth: '360px', padding: '0.5rem 0.85rem', fontSize: '0.84rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
           placeholder={t('shelters.searchShelters')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -258,8 +259,9 @@ const SheltersPage = () => {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <select
+            aria-label={t('shelters.allStatuses', 'Filter shelters by status')}
             className="form-select"
-            style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.82rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
+            style={{ width: 'auto', minWidth: '150px', padding: '0.5rem 0.85rem', fontSize: '0.84rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
           >
@@ -270,8 +272,9 @@ const SheltersPage = () => {
           </select>
 
           <select
+            aria-label={t('shelters.filterFacility', 'Filter shelters by facility')}
             className="form-select"
-            style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.82rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
+            style={{ width: 'auto', minWidth: '150px', padding: '0.5rem 0.85rem', fontSize: '0.84rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
             value={filterFacility}
             onChange={(e) => setFilterFacility(e.target.value)}
           >
@@ -285,9 +288,9 @@ const SheltersPage = () => {
 
       {/* Loading / Error / Empty States */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: '3.5rem 0', color: 'var(--dc-text-secondary, #65706B)', fontFamily: 'var(--font-mono)' }}>
-          <div className="live-beacon-pulse" style={{ width: 22, height: 22, margin: '0 auto 1rem', background: 'var(--dc-forest, #263F35)' }} />
-          <span style={{ color: 'var(--dc-forest, #263F35)', fontSize: '0.82rem', letterSpacing: '0.1em', fontWeight: 700 }}>FETCHING SHELTER STATUS...</span>
+        <div style={{ textAlign: 'center', padding: '2.5rem 1rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-subtle, rgba(30, 39, 37, 0.1))', borderRadius: '12px', color: 'var(--dc-text-secondary, #65706B)', fontFamily: 'var(--font-mono)' }}>
+          <div className="live-beacon-pulse" style={{ width: 16, height: 16, borderRadius: '50%', margin: '0 auto 0.85rem', background: 'var(--dc-earth-green, #496B5A)' }} />
+          <span style={{ color: 'var(--dc-forest, #263F35)', fontSize: '0.82rem', letterSpacing: '0.08em', fontWeight: 700 }}>SYNCING SHELTER REGISTRY...</span>
         </div>
       )}
 

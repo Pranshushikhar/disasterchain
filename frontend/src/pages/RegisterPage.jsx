@@ -262,6 +262,7 @@ const RegisterPage = () => {
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '1rem' }}>
             <label
+              htmlFor="dc-reg-name"
               style={{
                 display: 'block',
                 fontSize: '0.78rem',
@@ -273,8 +274,11 @@ const RegisterPage = () => {
               Full Name
             </label>
             <input
+              id="dc-reg-name"
               type="text"
+              autoComplete="name"
               required
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '9px 12px',
@@ -284,7 +288,6 @@ const RegisterPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 boxSizing: 'border-box',
-                outline: 'none',
               }}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -294,6 +297,7 @@ const RegisterPage = () => {
 
           <div style={{ marginBottom: '1rem' }}>
             <label
+              htmlFor="dc-reg-email"
               style={{
                 display: 'block',
                 fontSize: '0.78rem',
@@ -305,8 +309,11 @@ const RegisterPage = () => {
               Email Address
             </label>
             <input
+              id="dc-reg-email"
               type="email"
+              autoComplete="email"
               required
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '9px 12px',
@@ -316,7 +323,6 @@ const RegisterPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 boxSizing: 'border-box',
-                outline: 'none',
               }}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -326,6 +332,7 @@ const RegisterPage = () => {
 
           <div style={{ marginBottom: '1rem' }}>
             <label
+              htmlFor="dc-reg-role"
               style={{
                 display: 'block',
                 fontSize: '0.78rem',
@@ -337,6 +344,8 @@ const RegisterPage = () => {
               Community Role
             </label>
             <select
+              id="dc-reg-role"
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '9px 12px',
@@ -346,7 +355,6 @@ const RegisterPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 boxSizing: 'border-box',
-                outline: 'none',
               }}
               value={role}
               onChange={(e) => setRole(e.target.value)}
@@ -360,6 +368,7 @@ const RegisterPage = () => {
 
           <div style={{ marginBottom: '0.75rem' }}>
             <label
+              htmlFor="dc-reg-password"
               style={{
                 display: 'block',
                 fontSize: '0.78rem',
@@ -371,8 +380,11 @@ const RegisterPage = () => {
               Password
             </label>
             <input
+              id="dc-reg-password"
               type="password"
+              autoComplete="new-password"
               required
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '9px 12px',
@@ -382,7 +394,6 @@ const RegisterPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 boxSizing: 'border-box',
-                outline: 'none',
               }}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -423,6 +434,7 @@ const RegisterPage = () => {
 
           <div style={{ marginBottom: '1.25rem' }}>
             <label
+              htmlFor="dc-reg-confirm-password"
               style={{
                 display: 'block',
                 fontSize: '0.78rem',
@@ -434,8 +446,11 @@ const RegisterPage = () => {
               Confirm Password
             </label>
             <input
+              id="dc-reg-confirm-password"
               type="password"
+              autoComplete="new-password"
               required
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '9px 12px',
@@ -445,7 +460,6 @@ const RegisterPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 boxSizing: 'border-box',
-                outline: 'none',
               }}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

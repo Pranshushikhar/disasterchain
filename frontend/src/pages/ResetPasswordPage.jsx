@@ -194,6 +194,7 @@ const ResetPasswordPage = () => {
           <form onSubmit={handleSubmit}>
             <div style={{ marginBottom: '1.15rem' }}>
               <label
+                htmlFor="dc-reset-code"
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -207,8 +208,10 @@ const ResetPasswordPage = () => {
                 <span style={{ fontSize: '0.74rem', color: 'var(--dc-warning, #C38A35)', fontWeight: 600 }}>Valid for 15 min</span>
               </label>
               <input
+                id="dc-reset-code"
                 type="text"
                 required
+                className="dc-auth-input"
                 style={{
                   width: '100%',
                   padding: '10px 14px',
@@ -220,7 +223,6 @@ const ResetPasswordPage = () => {
                   fontFamily: 'var(--font-mono, monospace)',
                   letterSpacing: '0.06em',
                   textTransform: 'uppercase',
-                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
                 value={recoveryCode}
@@ -231,6 +233,7 @@ const ResetPasswordPage = () => {
 
             <div style={{ marginBottom: '1.15rem' }}>
               <label
+                htmlFor="dc-reset-password"
                 style={{
                   display: 'block',
                   fontSize: '0.78rem',
@@ -242,8 +245,11 @@ const ResetPasswordPage = () => {
                 New Password
               </label>
               <input
+                id="dc-reset-password"
                 type="password"
+                autoComplete="new-password"
                 required
+                className="dc-auth-input"
                 style={{
                   width: '100%',
                   padding: '10px 14px',
@@ -252,7 +258,6 @@ const ResetPasswordPage = () => {
                   backgroundColor: 'var(--dc-surface, #F8F5EE)',
                   color: 'var(--dc-text, #1E2725)',
                   fontSize: '0.88rem',
-                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
                 value={password}
@@ -294,6 +299,7 @@ const ResetPasswordPage = () => {
 
             <div style={{ marginBottom: '1.25rem' }}>
               <label
+                htmlFor="dc-reset-confirm-password"
                 style={{
                   display: 'block',
                   fontSize: '0.78rem',
@@ -305,8 +311,11 @@ const ResetPasswordPage = () => {
                 Confirm New Password
               </label>
               <input
+                id="dc-reset-confirm-password"
                 type="password"
+                autoComplete="new-password"
                 required
+                className="dc-auth-input"
                 style={{
                   width: '100%',
                   padding: '10px 14px',
@@ -315,7 +324,6 @@ const ResetPasswordPage = () => {
                   backgroundColor: 'var(--dc-surface, #F8F5EE)',
                   color: 'var(--dc-text, #1E2725)',
                   fontSize: '0.88rem',
-                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
                 value={confirmPassword}
@@ -347,7 +355,7 @@ const ResetPasswordPage = () => {
         )}
 
         <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)' }}>
-          {t('auth.dontHaveAccount', "Don't have a recovery code yet?")}{' '}
+          {t('auth.noRecoveryCodeYet', "Don't have a recovery code yet?")}{' '}
           <Link to="/forgot-password" style={{ color: 'var(--dc-earth-green, #496B5A)', fontWeight: 700, textDecoration: 'none' }}>
             Request Recovery
           </Link>

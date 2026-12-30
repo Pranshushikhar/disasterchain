@@ -370,13 +370,14 @@ const AdminDashboard = () => {
 
       {/* Admin Navigation Tabs */}
       <div
+        className="dc-admin-tabs-bar"
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           gap: '0.5rem',
           borderBottom: '1px solid var(--border-subtle)',
           marginBottom: '1.75rem',
-          overflowX: 'auto',
-          paddingBottom: '0.5rem',
+          paddingBottom: '0.65rem',
         }}
       >
         {[
@@ -445,7 +446,11 @@ const AdminDashboard = () => {
             />
             <StatCard
               title={t('shelters.capacity', 'Shelter Capacity')}
-              value={`${shelters.reduce((a, s) => a + (s.occupancy || 0), 0)} / ${shelters.reduce((a, s) => a + (s.capacity || 0), 0)}`}
+              value={
+                <span style={{ whiteSpace: 'nowrap', fontSize: 'clamp(1.2rem, 1.9vw, 1.75rem)' }}>
+                  {shelters.reduce((a, s) => a + (s.occupancy || 0), 0)} / {shelters.reduce((a, s) => a + (s.capacity || 0), 0)}
+                </span>
+              }
               subtitle={`${shelters.length} Total Registered Shelters`}
               icon="home"
               color="cyan"
@@ -533,10 +538,10 @@ const AdminDashboard = () => {
                     <div key={sh._id}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem' }}>
                         <span style={{ color: 'var(--dc-text, #1E2725)', fontWeight: 600 }}>{sh.name}</span>
-                        <strong style={{ color: pct >= 100 ? '#ff6b7e' : '#34d399' }}>{sh.occupancy} / {sh.capacity} ({pct}%)</strong>
+                        <strong style={{ color: pct >= 100 ? 'var(--dc-emergency, #C94B4B)' : 'var(--dc-safe, #4F8060)' }}>{sh.occupancy} / {sh.capacity} ({pct}%)</strong>
                       </div>
                       <div style={{ width: '100%', height: '8px', background: 'var(--border-medium, rgba(30, 39, 37, 0.14))', borderRadius: '4px', overflow: 'hidden' }}>
-                        <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#ff334b' : 'linear-gradient(90deg, #10b981, #06b6d4)' }} />
+                        <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? 'var(--dc-emergency, #C94B4B)' : 'var(--dc-earth-green, #496B5A)' }} />
                       </div>
                     </div>
                   );
@@ -649,7 +654,7 @@ const AdminDashboard = () => {
 
       {/* 4. SHELTER CREATOR & MANAGER */}
       {activeTab === 'shelters' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.5rem' }}>
+        <div className="dc-admin-split-grid">
           <div className="glass-card">
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--dc-text, #1E2725)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Icon name="home" size={18} color="#10b981" />
@@ -739,7 +744,7 @@ const AdminDashboard = () => {
 
       {/* 5. ALERT BROADCASTER */}
       {activeTab === 'alerts' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.5rem' }}>
+        <div className="dc-admin-split-grid">
           <div className="glass-card">
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--dc-text, #1E2725)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Icon name="bell" size={18} color="#ff334b" />
@@ -837,7 +842,7 @@ const AdminDashboard = () => {
 
       {/* 6. DONATION & DISTRIBUTION LOGGING */}
       {activeTab === 'donations' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '1.5rem' }}>
+        <div className="dc-admin-split-grid">
           <div className="glass-card">
             <span className="badge badge-blockchain" style={{ marginBottom: '0.4rem' }}>
               ⛓️ MINT TO LEDGER

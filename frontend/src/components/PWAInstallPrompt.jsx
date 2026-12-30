@@ -31,13 +31,13 @@ const PWAInstallPrompt = () => {
       className="pwa-install-banner-responsive"
       style={{
         position: 'fixed',
-        bottom: '24px',
-        left: '24px',
+        bottom: '20px',
+        left: 'calc(var(--dc-sidebar-width, 260px) + 20px)',
         right: 'auto',
-        maxWidth: '360px',
-        width: 'calc(100% - 48px)',
+        maxWidth: '340px',
+        width: 'calc(100% - var(--dc-sidebar-width, 260px) - 48px)',
         boxSizing: 'border-box',
-        zIndex: 9990,
+        zIndex: 900,
         backgroundColor: '#FFFDF8',
         border: '1px solid #D8CDBA',
         borderRadius: '12px',

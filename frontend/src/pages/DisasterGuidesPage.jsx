@@ -132,8 +132,9 @@ const DisasterGuidesPage = () => {
 
         <input
           type="text"
+          aria-label={t('common.search', 'Search disaster preparedness guides')}
           className="form-input"
-          style={{ maxWidth: '240px', padding: '0.35rem 0.75rem', fontSize: '0.8rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '6px' }}
+          style={{ flex: '0 1 260px', maxWidth: '280px', padding: '0.45rem 0.8rem', fontSize: '0.84rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))', color: 'var(--dc-text, #1E2725)', borderRadius: '8px' }}
           placeholder={t('common.search')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

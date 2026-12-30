@@ -181,7 +181,7 @@ const DonationsPage = () => {
 
       {/* Filter and Search Bar */}
       <div
-        className="spatial-panel"
+        className="spatial-panel dc-filter-toolbar"
         style={{
           padding: '1rem 1.5rem',
           background: 'var(--dc-surface, #F8F5EE)',
@@ -195,16 +195,18 @@ const DonationsPage = () => {
       >
         <input
           type="text"
+          aria-label={t('common.search', 'Search donations')}
           className="form-input"
-          style={{ maxWidth: '280px', padding: '0.45rem 0.85rem', fontSize: '0.82rem' }}
+          style={{ flex: '1 1 260px', maxWidth: '340px', padding: '0.5rem 0.85rem', fontSize: '0.84rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))' }}
           placeholder={t('common.search')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
 
         <select
+          aria-label={t('common.filter', 'Filter donations by category')}
           className="form-select"
-          style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.82rem' }}
+          style={{ width: 'auto', minWidth: '170px', padding: '0.5rem 0.85rem', fontSize: '0.84rem', background: 'var(--dc-elevated, #FFFDF8)', border: '1px solid var(--border-medium, rgba(73, 107, 90, 0.25))' }}
           value={filterType}
           onChange={(e) => setFilterType(e.target.value)}
         >
@@ -219,14 +221,14 @@ const DonationsPage = () => {
 
       {/* Loading / Error / Empty States */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: '3.5rem 0', color: 'var(--text-muted)' }}>
-          <div className="live-beacon-pulse" style={{ width: 22, height: 22, margin: '0 auto 1rem' }} />
+        <div style={{ textAlign: 'center', padding: '3.5rem 0', color: 'var(--dc-text-secondary, #65706B)' }}>
+          <div className="live-beacon-pulse" style={{ width: 16, height: 16, borderRadius: '50%', margin: '0 auto 0.85rem', background: 'var(--dc-earth-green, #496B5A)' }} />
           <span>{t('common.syncing')}</span>
         </div>
       )}
 
       {error && !loading && (
-        <div style={{ padding: '1rem', background: 'rgba(255, 46, 77, 0.1)', border: '1px solid var(--border-red)', borderRadius: 'var(--radius-sm)', color: '#ff8597', textAlign: 'center' }}>
+        <div style={{ padding: '1rem', background: 'rgba(201, 75, 75, 0.08)', border: '1px solid rgba(201, 75, 75, 0.3)', borderRadius: 'var(--radius-sm)', color: 'var(--dc-emergency, #C94B4B)', textAlign: 'center', fontWeight: 600 }}>
           {error}
         </div>
       )}
@@ -352,7 +354,9 @@ const DonationsPage = () => {
                 <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--dc-text, #1E2725)' }}>{t('donations.makeDonation')}</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsFormOpen(false)}
+                aria-label="Close donation form"
                 style={{ background: 'none', border: 'none', color: 'var(--dc-text-subtle, #65706B)', fontSize: '1.2rem', cursor: 'pointer' }}
               >
                 ✕
@@ -360,15 +364,16 @@ const DonationsPage = () => {
             </div>
 
             {formError && (
-              <div style={{ padding: '0.65rem 1rem', background: 'rgba(255, 46, 77, 0.15)', border: '1px solid var(--border-red)', borderRadius: 'var(--radius-xs)', color: '#ff8597', fontSize: '0.8rem', marginBottom: '1rem' }}>
+              <div style={{ padding: '0.65rem 1rem', background: 'rgba(201, 75, 75, 0.08)', border: '1px solid rgba(201, 75, 75, 0.3)', borderRadius: 'var(--radius-xs)', color: 'var(--dc-emergency, #C94B4B)', fontSize: '0.82rem', marginBottom: '1rem', fontWeight: 600 }}>
                 ⚠️ {formError}
               </div>
             )}
 
             <form onSubmit={handleDonationSubmit}>
               <div className="form-group">
-                <label className="form-label">{t('donations.donorName')}</label>
+                <label htmlFor="dc-don-donor" className="form-label">{t('donations.donorName')}</label>
                 <input
+                  id="dc-don-donor"
                   type="text"
                   required
                   className="form-input"
@@ -379,8 +384,9 @@ const DonationsPage = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">{t('resources.itemCategory')}</label>
+                <label htmlFor="dc-don-type" className="form-label">{t('resources.itemCategory')}</label>
                 <select
+                  id="dc-don-type"
                   className="form-select"
                   value={formData.type}
                   onChange={(e) => setFormData({ ...formData, type: e.target.value })}
@@ -394,8 +400,9 @@ const DonationsPage = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">{t('incidents.incidentDescription')}</label>
+                <label htmlFor="dc-don-resource" className="form-label">{t('incidents.incidentDescription')}</label>
                 <input
+                  id="dc-don-resource"
                   type="text"
                   required
                   className="form-input"
@@ -407,8 +414,9 @@ const DonationsPage = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
-                  <label className="form-label">{t('resources.quantity')}</label>
+                  <label htmlFor="dc-don-qty" className="form-label">{t('resources.quantity')}</label>
                   <input
+                    id="dc-don-qty"
                     type="number"
                     min="1"
                     required
@@ -419,8 +427,9 @@ const DonationsPage = () => {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">{t('resources.unit')}</label>
+                  <label htmlFor="dc-don-unit" className="form-label">{t('resources.unit')}</label>
                   <input
+                    id="dc-don-unit"
                     type="text"
                     required
                     className="form-input"
@@ -432,8 +441,9 @@ const DonationsPage = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">{t('resources.destinationFacility')}</label>
+                <label htmlFor="dc-don-dest" className="form-label">{t('resources.destinationFacility')}</label>
                 <input
+                  id="dc-don-dest"
                   type="text"
                   required
                   className="form-input"

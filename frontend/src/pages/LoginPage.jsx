@@ -196,6 +196,7 @@ const LoginPage = () => {
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '1.15rem' }}>
             <label
+              htmlFor="dc-login-email"
               style={{
                 display: 'block',
                 fontSize: '0.78rem',
@@ -207,8 +208,11 @@ const LoginPage = () => {
               {t('auth.email', 'Email Address')}
             </label>
             <input
+              id="dc-login-email"
               type="email"
+              autoComplete="email"
               required
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '10px 14px',
@@ -218,7 +222,6 @@ const LoginPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 fontFamily: 'inherit',
-                outline: 'none',
                 boxSizing: 'border-box',
               }}
               value={email}
@@ -230,6 +233,7 @@ const LoginPage = () => {
           <div style={{ marginBottom: '1.35rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
               <label
+                htmlFor="dc-login-password"
                 style={{
                   fontSize: '0.78rem',
                   fontWeight: 700,
@@ -252,8 +256,11 @@ const LoginPage = () => {
               </Link>
             </div>
             <input
+              id="dc-login-password"
               type="password"
+              autoComplete="current-password"
               required
+              className="dc-auth-input"
               style={{
                 width: '100%',
                 padding: '10px 14px',
@@ -263,7 +270,6 @@ const LoginPage = () => {
                 color: 'var(--dc-text, #1E2725)',
                 fontSize: '0.88rem',
                 fontFamily: 'inherit',
-                outline: 'none',
                 boxSizing: 'border-box',
               }}
               value={password}
@@ -349,7 +355,7 @@ const LoginPage = () => {
         </div>
 
         <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)' }}>
-          {t('auth.dontHaveAccount', "Don't have an account?")}{' '}
+          {t('auth.noAccountPrompt', "Don't have an account?")}{' '}
           <Link to="/register" style={{ color: 'var(--dc-earth-green, #496B5A)', fontWeight: 700, textDecoration: 'none' }}>
             {t('auth.registerBtn', 'Create Account')}
           </Link>

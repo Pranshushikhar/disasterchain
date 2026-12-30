@@ -288,8 +288,22 @@ export default function ModernSafetyPage({ onOpenSos }) {
           <div className="dc-section-header-row">
             <h2 className="dc-section-title">{t('shelters.shelterDirectory', 'Nearest Relief Shelter')}</h2>
             <button
+              type="button"
               onClick={() => navigate('/shelters')}
-              className="dc-text-link"
+              className="dc-text-link dc-safety-all-link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '999px',
+                background: 'var(--dc-surface, #F8F5EE)',
+                border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
+                color: 'var(--dc-forest, #263F35)',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
             >
               <span>{t('shelters.viewAll', 'All Shelters')} ({shelters.length})</span>
               <ExternalLink size={14} />

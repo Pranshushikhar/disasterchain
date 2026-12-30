@@ -15,108 +15,70 @@ import {
 import { fetchIncidents, createIncident, checkIncidentDuplicates } from '../services/api';
 import IncidentDetailModal from '../components/IncidentDetailModal';
 import { useTranslation } from '../i18n/i18n';
+import { useDCLocation } from '../context/LocationContext';
+import offlineSyncService from '../services/offlineSyncService';
+
+function formatIncidentDistance(inc, userCoords) {
+  if (typeof inc.distance === 'number' && Number.isFinite(inc.distance)) {
+    return `${inc.distance.toFixed(1)} km away`;
+  }
+  const iLat = Number(inc.latitude ?? inc.location?.coordinates?.[1]);
+  const iLon = Number(inc.longitude ?? inc.location?.coordinates?.[0]);
+  if (
+    userCoords?.lat != null &&
+    userCoords?.lon != null &&
+    Number.isFinite(iLat) &&
+    Number.isFinite(iLon) &&
+    (inc.latitude != null || inc.location?.coordinates?.[1] != null)
+  ) {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(iLat - userCoords.lat);
+    const dLon = toRad(iLon - userCoords.lon);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(userCoords.lat)) * Math.cos(toRad(iLat)) * Math.sin(dLon / 2) ** 2;
+    const km = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return `${km.toFixed(1)} km away`;
+  }
+  return null;
+}
 
 export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncident }) {
   const { t } = useTranslation();
-  const [incidents, setIncidents] = useState([
-    {
-      id: 'inc-1',
-      incidentId: 'INC-3001',
-      category: 'Flooding',
-      type: 'Flooding',
-      title: 'Waterlogging at Ring Road Underpass',
-      severity: 'High',
-      distance: '1.2 km away',
-      time: '14 min ago',
-      verified: true,
-      verificationStatus: 'Officially Verified',
-      trustScore: 84,
-      trustLevel: 'High confidence',
-      description: 'Underpass inundated with approx 3.5 ft of runoff water. Passenger sedans stranded.',
-      location: 'Ring Road South Underpass',
-      reportsCount: 12,
-      witnessStats: { confirmedCount: 4, disputedCount: 0 },
-    },
-    {
-      id: 'inc-2',
-      incidentId: 'INC-3002',
-      category: 'Road blocked',
-      type: 'Road blocked',
-      title: 'Fallen High-Tension Bough',
-      severity: 'Moderate',
-      distance: '2.4 km away',
-      time: '42 min ago',
-      verified: true,
-      verificationStatus: 'Community Corroborated',
-      trustScore: 72,
-      trustLevel: 'High confidence',
-      description: 'Large bough severed secondary electricity line and obstructed westbound lane.',
-      location: 'Sector 8 Market Junction',
-      reportsCount: 5,
-      witnessStats: { confirmedCount: 3, disputedCount: 1 },
-    },
-    {
-      id: 'inc-3',
-      incidentId: 'INC-3003',
-      category: 'Power outage',
-      type: 'Power outage',
-      title: 'Substation Transformer Tripping',
-      severity: 'Moderate',
-      distance: '3.1 km away',
-      time: '1 hour ago',
-      verified: false,
-      verificationStatus: 'Under Verification',
-      trustScore: 54,
-      trustLevel: 'Moderate confidence',
-      description: 'Feeder #3 tripped due to lightning strike. Discom crews dispatched.',
-      location: 'Phase 2 Industrial Enclave',
-      reportsCount: 8,
-      witnessStats: { confirmedCount: 1, disputedCount: 0 },
-    },
-    {
-      id: 'inc-4',
-      incidentId: 'INC-3004',
-      category: 'Medical emergency',
-      type: 'Medical emergency',
-      title: 'Ambulance Route Obstructed',
-      severity: 'Critical',
-      distance: '3.8 km away',
-      time: '1.5 hours ago',
-      verified: true,
-      verificationStatus: 'Officially Verified',
-      trustScore: 92,
-      trustLevel: 'Strong supporting evidence',
-      description: 'Emergency corridor towards Metro Hospital blocked by stalled bus. Traffic marshals rerouting.',
-      location: 'Civil Lines Outer Gate',
-      reportsCount: 3,
-      witnessStats: { confirmedCount: 5, disputedCount: 0 },
-    },
-  ]);
+  const { coords: activeCoords, locationName: activeLocationName } = useDCLocation();
+  const [incidents, setIncidents] = useState([]);
+  const [loadingIncidents, setLoadingIncidents] = useState(true);
+  const [incidentsError, setIncidentsError] = useState('');
 
   const [selectedIncident, setSelectedIncident] = useState(null);
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'VERIFIED' | 'CRITICAL'
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitQueuedOffline, setSubmitQueuedOffline] = useState(false);
+  const [reportError, setReportError] = useState('');
 
   // Duplicate warning state
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [proceedAsSeparate, setProceedAsSeparate] = useState(false);
 
-  // Report Form State (5 steps: Photo, Location, Category, Description, Submit)
+  // Report Form State (Photo, Location, Category, Description, Submit)
   const [reportForm, setReportForm] = useState({
     photoUrl: '',
-    location: 'Current GPS Coordinates (Detected)',
+    location: activeLocationName || '',
     category: 'Flooding',
     description: '',
   });
 
-  // Load backend incidents
+  // Load backend incidents honestly without hardcoded fake incidents or fake distances
   const loadIncidents = async () => {
+    setLoadingIncidents(true);
+    setIncidentsError('');
     try {
       const data = await fetchIncidents();
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         const formatted = data.map((d, i) => ({
           ...d,
           id: d._id || d.incidentId || `backend-${i}`,
@@ -126,7 +88,7 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
           type: d.type || d.category || 'Disruption',
           title: d.title || `${d.category || d.type || 'Incident'} Reported`,
           severity: d.severity ? d.severity.charAt(0).toUpperCase() + d.severity.slice(1) : 'Moderate',
-          distance: d.distance ? `${d.distance} km away` : `${(1.2 + i * 0.8).toFixed(1)} km away`,
+          distance: formatIncidentDistance(d, activeCoords),
           time: d.createdAt ? new Date(d.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
           verified: d.verificationStatus === 'Officially Verified' || d.verificationStatus === 'Community Corroborated' || d.status === 'Resolved',
           verificationStatus: d.verificationStatus || (d.status === 'Pending' ? 'Received' : d.status),
@@ -134,41 +96,85 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
           trustLevel: d.trustLevel || 'Moderate confidence',
           witnessStats: d.witnessStats || { confirmedCount: 0, disputedCount: 0 },
           description: d.description || 'Citizen reported field incident under verification.',
-          location: typeof d.location === 'string' ? d.location : (d.location?.address || 'Local Region'),
+          location: typeof d.location === 'string' ? d.location : (d.location?.address || 'Location Unspecified'),
           reportsCount: d.upvotes || d.witnessStats?.confirmedCount || 1,
         }));
         setIncidents(formatted);
       }
     } catch (err) {
       console.error('ModernIncidents load error:', err);
+      setIncidentsError('Unable to reach backend incidents feed right now.');
+    } finally {
+      setLoadingIncidents(false);
     }
   };
 
   useEffect(() => {
     loadIncidents();
-  }, []);
+  }, [activeCoords?.lat, activeCoords?.lon]);
+
+  useEffect(() => {
+    if (!isReportModalOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsReportModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isReportModalOpen]);
 
   const handleOpenReport = () => {
     setDuplicateWarning(null);
     setProceedAsSeparate(false);
+    setReportError('');
+    setSubmitQueuedOffline(false);
+    setReportForm((prev) => ({
+      ...prev,
+      location: prev.location || activeLocationName || '',
+    }));
     setIsReportModalOpen(true);
   };
 
   const executeIncidentCreation = async () => {
     setSubmitting(true);
+    setReportError('');
+    const locText = (reportForm.location || activeLocationName || '').trim();
+    if (!locText || reportForm.description.trim().length < 5) {
+      setReportError('Please enter a location and a description of at least 5 characters.');
+      setSubmitting(false);
+      return;
+    }
+
+    const payload = {
+      title: `${reportForm.category} reported at ${locText}`.slice(0, 140),
+      type: reportForm.category,
+      category: reportForm.category,
+      description: reportForm.description.trim(),
+      location: locText,
+      latitude: activeCoords?.lat ?? null,
+      longitude: activeCoords?.lon ?? null,
+      severity: reportForm.category === 'Medical emergency' ? 'Critical' : 'Medium',
+      imageUrl: reportForm.photoUrl || '',
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const queued = offlineSyncService.enqueueEmergency('incident', payload);
+      setSubmitQueuedOffline(true);
+      setSubmitSuccess(true);
+      setSubmitting(false);
+      setTimeout(() => {
+        setSubmitSuccess(false);
+        setSubmitQueuedOffline(false);
+        setIsReportModalOpen(false);
+        setReportForm({ photoUrl: '', location: activeLocationName || '', category: 'Flooding', description: '' });
+        setDuplicateWarning(null);
+        setProceedAsSeparate(false);
+      }, 1500);
+      return queued;
+    }
+
     try {
-      await createIncident({
-        title: `${reportForm.category} reported at ${reportForm.location}`,
-        category: reportForm.category,
-        type: reportForm.category,
-        description: reportForm.description,
-        location: {
-          address: reportForm.location,
-          coordinates: [77.209, 28.6139],
-        },
-        severity: reportForm.category === 'Medical emergency' ? 'critical' : 'moderate',
-        mediaUrl: reportForm.photoUrl,
-      });
+      await createIncident(payload);
+      setSubmitQueuedOffline(false);
       setSubmitSuccess(true);
       await loadIncidents();
       setTimeout(() => {
@@ -176,7 +182,7 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
         setIsReportModalOpen(false);
         setReportForm({
           photoUrl: '',
-          location: 'Current GPS Coordinates (Detected)',
+          location: activeLocationName || '',
           category: 'Flooding',
           description: '',
         });
@@ -184,33 +190,20 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
         setProceedAsSeparate(false);
       }, 1400);
     } catch (err) {
-      // Local optimism if offline
-      const newInc = {
-        id: `local-${Date.now()}`,
-        incidentId: `INC-${Date.now().toString().slice(-4)}`,
-        category: reportForm.category,
-        type: reportForm.category,
-        title: `${reportForm.category} at ${reportForm.location}`,
-        severity: reportForm.category === 'Medical emergency' ? 'Critical' : 'Moderate',
-        distance: '0.1 km away',
-        time: 'Just now',
-        verified: false,
-        verificationStatus: 'Received',
-        trustScore: 48,
-        trustLevel: 'Low confidence',
-        description: reportForm.description,
-        location: reportForm.location,
-        reportsCount: 1,
-        witnessStats: { confirmedCount: 0, disputedCount: 0 },
-      };
-      setIncidents((prev) => [newInc, ...prev]);
-      setSubmitSuccess(true);
-      setTimeout(() => {
-        setSubmitSuccess(false);
-        setIsReportModalOpen(false);
-        setDuplicateWarning(null);
-        setProceedAsSeparate(false);
-      }, 1200);
+      if (!err.response) {
+        offlineSyncService.enqueueEmergency('incident', payload);
+        setSubmitQueuedOffline(true);
+        setSubmitSuccess(true);
+        setTimeout(() => {
+          setSubmitSuccess(false);
+          setSubmitQueuedOffline(false);
+          setIsReportModalOpen(false);
+          setDuplicateWarning(null);
+          setProceedAsSeparate(false);
+        }, 1500);
+      } else {
+        setReportError(err.response?.data?.message || err.message || 'Failed to submit incident report.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -315,7 +308,18 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
         </div>
 
         {/* INCIDENT LIST OR EMPTY STATE */}
-        {filteredIncidents.length === 0 ? (
+        {loadingIncidents ? (
+          <div className="dc-empty-shelter-card">
+            <Loader2 size={24} className="dc-spin" style={{ color: 'var(--dc-earth-green, #496B5A)' }} />
+            <h4>{t('common.syncing', 'Syncing field reports...')}</h4>
+          </div>
+        ) : incidentsError && incidents.length === 0 ? (
+          <div className="dc-empty-shelter-card">
+            <AlertTriangle size={24} style={{ color: 'var(--dc-emergency, #C94B4B)' }} />
+            <h4>Unable to load field incidents</h4>
+            <p>{incidentsError}</p>
+          </div>
+        ) : filteredIncidents.length === 0 ? (
           <div className="dc-empty-shelter-card">
             <AlertTriangle size={24} className="dc-empty-icon" />
             <h4>No Reports Matching Current Filter</h4>
@@ -330,6 +334,12 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
               key={inc.id}
               className="dc-incident-card"
               onClick={() => setSelectedIncident(inc)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedIncident(inc);
+                }
+              }}
               role="button"
               tabIndex={0}
             >
@@ -357,29 +367,21 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                       borderRadius: '999px',
                       background:
                         inc.verificationStatus === 'Officially Verified'
-                          ? 'rgba(16, 185, 129, 0.2)'
+                          ? 'rgba(79, 128, 96, 0.14)'
                           : inc.verificationStatus === 'Community Corroborated'
-                          ? 'rgba(168, 85, 247, 0.2)'
+                          ? 'rgba(93, 137, 144, 0.14)'
                           : inc.verificationStatus === 'Disputed'
-                          ? 'rgba(249, 115, 22, 0.2)'
-                          : 'rgba(56, 189, 248, 0.15)',
+                          ? 'rgba(184, 111, 82, 0.14)'
+                          : 'rgba(195, 138, 53, 0.14)',
                       color:
                         inc.verificationStatus === 'Officially Verified'
-                          ? '#34d399'
+                          ? 'var(--dc-safe, #4F8060)'
                           : inc.verificationStatus === 'Community Corroborated'
-                          ? '#c084fc'
+                          ? 'var(--dc-water, #5D8990)'
                           : inc.verificationStatus === 'Disputed'
-                          ? '#fb923c'
-                          : '#38bdf8',
-                      border: `1px solid ${
-                        inc.verificationStatus === 'Officially Verified'
-                          ? 'rgba(16, 185, 129, 0.4)'
-                          : inc.verificationStatus === 'Community Corroborated'
-                          ? 'rgba(168, 85, 247, 0.4)'
-                          : inc.verificationStatus === 'Disputed'
-                          ? 'rgba(249, 115, 22, 0.4)'
-                          : 'rgba(56, 189, 248, 0.3)'
-                      }`,
+                          ? 'var(--dc-clay, #B86F52)'
+                          : 'var(--dc-warning, #C38A35)',
+                      border: '1px solid currentColor',
                     }}
                   >
                     {inc.verificationStatus || 'Received'}
@@ -392,10 +394,10 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                         fontSize: '0.72rem',
                         fontWeight: 700,
                         padding: '0.15rem 0.5rem',
-                        borderRadius: '4px',
-                        background: 'rgba(15, 23, 42, 0.85)',
-                        color: inc.trustScore >= 70 ? '#34d399' : inc.trustScore >= 50 ? '#fbbf24' : '#f87171',
-                        border: '1px solid rgba(148, 163, 184, 0.2)',
+                        borderRadius: '6px',
+                        background: 'var(--dc-surface-2, #EFE9DC)',
+                        color: inc.trustScore >= 70 ? 'var(--dc-forest, #263F35)' : inc.trustScore >= 50 ? '#8B5A12' : 'var(--dc-emergency, #C94B4B)',
+                        border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
                       }}
                     >
                       ★ {inc.trustScore}/100 Trust
@@ -406,10 +408,12 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                 <h3 className="dc-incident-title">{inc.title}</h3>
 
                 <div className="dc-incident-meta">
-                  <span className="dc-meta-item">
-                    <MapPin size={13} />
-                    <span>{inc.distance}</span>
-                  </span>
+                  {inc.distance && (
+                    <span className="dc-meta-item">
+                      <MapPin size={13} />
+                      <span>{inc.distance}</span>
+                    </span>
+                  )}
                   <span className="dc-meta-item">
                     <Clock size={13} />
                     <span>{inc.time}</span>
@@ -418,7 +422,7 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                     <span>{inc.location}</span>
                   </span>
                   {inc.witnessStats?.confirmedCount > 0 && (
-                    <span className="dc-meta-item" style={{ color: '#34d399' }}>
+                    <span className="dc-meta-item" style={{ color: 'var(--dc-safe, #4F8060)', fontWeight: 600 }}>
                       <span>✓ {inc.witnessStats.confirmedCount} Witness{inc.witnessStats.confirmedCount > 1 ? 'es' : ''}</span>
                     </span>
                   )}
@@ -460,27 +464,39 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                   <h2 className="dc-modal-title">Report Incident</h2>
                 </div>
                 <button
+                  type="button"
                   className="dc-close-icon-btn"
                   onClick={() => setIsReportModalOpen(false)}
+                  aria-label="Close report modal"
                 >
                   <X size={18} />
                 </button>
               </div>
 
+              {reportError && !submitSuccess && (
+                <div style={{ padding: '0.7rem 0.9rem', background: 'rgba(201, 75, 75, 0.08)', border: '1px solid rgba(201, 75, 75, 0.3)', borderRadius: '8px', color: 'var(--dc-emergency, #C94B4B)', fontSize: '0.82rem', marginBottom: '0.9rem' }}>
+                  {reportError}
+                </div>
+              )}
+
               {submitSuccess ? (
                 <div className="dc-report-success-view">
                   <CheckCircle2 size={48} className="dc-success-icon" />
-                  <h3>Incident Transmitted</h3>
-                  <p>AI forensics & local witness verification checks initiated.</p>
+                  <h3>{submitQueuedOffline ? 'Saved to Offline Request Queue' : 'Incident Transmitted'}</h3>
+                  <p>
+                    {submitQueuedOffline
+                      ? 'Your device is offline or unreachable. Review and manually submit from the Offline Emergency Queue when connected.'
+                      : 'AI forensics & local witness verification checks initiated.'}
+                  </p>
                 </div>
               ) : duplicateWarning && duplicateWarning.duplicates?.length > 0 ? (
                 /* PRE-SUBMISSION DUPLICATE WARNING CARD */
-                <div className="dc-duplicate-warning-banner" style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#fbbf24', fontWeight: 800, fontSize: '1rem', marginBottom: '0.5rem' }}>
-                    <AlertTriangle size={20} color="#fbbf24" />
+                <div className="dc-duplicate-warning-banner" style={{ background: 'rgba(195, 138, 53, 0.1)', border: '1px solid rgba(195, 138, 53, 0.35)', borderRadius: '10px', padding: '1.25rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#8B5A12', fontWeight: 800, fontSize: '1rem', marginBottom: '0.5rem' }}>
+                    <AlertTriangle size={20} color="#8B5A12" />
                     <span>Potential Duplicate Incident Detected</span>
                   </div>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1rem' }}>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--dc-text-secondary, #65706B)', lineHeight: 1.5, marginBottom: '1rem' }}>
                     An incident of the same category has recently been reported in this immediate vicinity.
                     To prevent fragmented response efforts, you can add witness confirmation or evidence to the existing report, or proceed as a separate emergency.
                   </p>
@@ -490,10 +506,10 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                       <div
                         key={dup._id}
                         style={{
-                          background: '#0b1329',
+                          background: 'var(--dc-elevated, #FFFDF8)',
                           padding: '0.75rem 1rem',
-                          borderRadius: '6px',
-                          border: '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: '8px',
+                          border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -502,10 +518,10 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                         }}
                       >
                         <div>
-                          <strong style={{ color: '#ffffff', fontSize: '0.88rem' }}>
+                          <strong style={{ color: 'var(--dc-text, #1E2725)', fontSize: '0.88rem' }}>
                             {dup.incidentId}: {dup.title}
                           </strong>
-                          <div style={{ fontSize: '0.74rem', color: '#fbbf24', marginTop: '0.2rem' }}>
+                          <div style={{ fontSize: '0.74rem', color: '#8B5A12', marginTop: '0.2rem', fontWeight: 600 }}>
                             {dup.matchReason || 'Nearby geographical & category match'} • {dup.similarityPercentage ? `${dup.similarityPercentage}% Similarity` : 'Proximity Match'}
                           </div>
                         </div>
@@ -518,7 +534,7 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                           className="dc-btn-secondary"
                           style={{ fontSize: '0.76rem', padding: '0.35rem 0.75rem' }}
                         >
-                          👁️ Witness Existing Report
+                          Witness Existing Report
                         </button>
                       </div>
                     ))}
@@ -533,7 +549,7 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
                         executeIncidentCreation();
                       }}
                       className="dc-btn-primary"
-                      style={{ flex: 1, background: 'linear-gradient(135deg, #2563eb, #3b82f6)', fontSize: '0.82rem' }}
+                      style={{ flex: 1, background: 'var(--dc-forest, #263F35)', color: '#FFFDF8', fontSize: '0.82rem' }}
                     >
                       {submitting ? 'Transmitting...' : 'Submit as Separate Emergency'}
                     </button>
@@ -594,10 +610,11 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
 
                   {/* 2. LOCATION */}
                   <div className="dc-form-group">
-                    <label className="dc-form-label">2. Location</label>
+                    <label htmlFor="dc-rep-location" className="dc-form-label">2. Location</label>
                     <div className="dc-input-with-icon">
                       <MapPin size={16} />
                       <input
+                        id="dc-rep-location"
                         type="text"
                         value={reportForm.location}
                         onChange={(e) =>
@@ -612,7 +629,7 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
 
                   {/* 3. CATEGORY */}
                   <div className="dc-form-group">
-                    <label className="dc-form-label">3. Category</label>
+                    <span className="dc-form-label">3. Category</span>
                     <div className="dc-category-pill-select">
                       {['Flooding', 'Road blocked', 'Power outage', 'Medical emergency'].map(
                         (cat) => (
@@ -633,8 +650,9 @@ export default function ModernIncidentsPage({ onOpenIncident: externalOpenIncide
 
                   {/* 4. DESCRIPTION */}
                   <div className="dc-form-group">
-                    <label className="dc-form-label">4. Description</label>
+                    <label htmlFor="dc-rep-desc" className="dc-form-label">4. Description</label>
                     <textarea
+                      id="dc-rep-desc"
                       rows={3}
                       value={reportForm.description}
                       onChange={(e) =>
