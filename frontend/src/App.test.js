@@ -5,25 +5,24 @@ describe('DisasterChain Core Smoke Tests', () => {
     expect(true).toBe(true);
   });
 
-  it('validates environmental constants and color palette consistency', () => {
+  it('validates environmental constants and original warm parchment/forest color palette consistency', () => {
     const palette = {
-      bgPrimary: '#F4F6F9',
-      surface: '#FFFFFF',
-      textPrimary: '#0F172A',
-      navPrimary: '#0F2942',
-      safeTeal: '#0F766E',
-      emergencyRed: '#DC2626',
+      bgPrimary: '#F1EBDD',
+      surface: '#F8F5EE',
+      textPrimary: '#1E2725',
+      forestPrimary: '#263F35',
+      safeGreen: '#4F8060',
+      emergencyRed: '#C94B4B',
     };
-    expect(palette.bgPrimary).toBe('#F4F6F9');
-    expect(palette.navPrimary).toBe('#0F2942');
-    expect(palette.safeTeal).toBe('#0F766E');
-    expect(palette.emergencyRed).toBe('#DC2626');
+    expect(palette.bgPrimary).toBe('#F1EBDD');
+    expect(palette.forestPrimary).toBe('#263F35');
+    expect(palette.safeGreen).toBe('#4F8060');
+    expect(palette.emergencyRed).toBe('#C94B4B');
   });
 
-  it('validates primary redesigned navigation routes and non-blocking entry', () => {
-    const routes = ['/', '/emergency', '/shelters', '/safety', '/transparency'];
-    expect(routes).toHaveLength(5);
-    expect(routes).toContain('/emergency');
+  it('validates restored DisasterChain navigation routes and legacy aliases', () => {
+    const routes = ['/', '/weather', '/map', '/incidents', '/safety', '/shelters', '/offline', '/transparency'];
+    expect(routes).toContain('/weather');
     expect(routes).toContain('/shelters');
     expect(routes).toContain('/transparency');
   });
@@ -152,16 +151,16 @@ describe('DisasterChain Core Smoke Tests', () => {
     });
   });
 
-  describe('Optional Quick Guide', () => {
-    it('exports OnboardingTour component and 3 concise orientation steps', () => {
+  describe('Restored Interactive Onboarding Tour & Atmospheric UI Shell', () => {
+    it('exports OnboardingTour component and original 10 guided steps', () => {
       const { default: OnboardingTour, TOUR_STEPS } = require('./components/OnboardingTour');
       expect(typeof OnboardingTour).toBe('function');
-      expect(TOUR_STEPS).toHaveLength(3);
+      expect(TOUR_STEPS).toHaveLength(10);
 
       const stepIds = TOUR_STEPS.map((s) => s.id);
-      expect(stepIds).toContain('emergency');
-      expect(stepIds).toContain('shelters');
-      expect(stepIds).toContain('transparency');
+      expect(stepIds).toContain('welcome');
+      expect(stepIds).toContain('weather');
+      expect(stepIds).toContain('map');
 
       TOUR_STEPS.forEach((step) => {
         expect(step.id).toBeDefined();
@@ -171,15 +170,16 @@ describe('DisasterChain Core Smoke Tests', () => {
       });
     });
 
-    it('ensures App.js does not auto-block immediate dashboard and SOS access on load', () => {
+    it('ensures App.js renders full-screen CinematicIntro, LivingEnvironment, and preserved route aliases', () => {
       const fs = require('fs');
       const path = require('path');
       const appPath = path.join(__dirname, 'App.js');
       const content = fs.readFileSync(appPath, 'utf8');
 
-      expect(content.includes('useState(false)')).toBe(true);
+      expect(content.includes('<CinematicIntro')).toBe(true);
+      expect(content.includes('<LivingEnvironment')).toBe(true);
       expect(content.includes('path="/emergency"')).toBe(true);
-      expect(content.includes('<WorkspaceTopHeader />')).toBe(true);
+      expect(content.includes('path="/offline"')).toBe(true);
     });
   });
 
@@ -346,7 +346,7 @@ describe('DisasterChain Core Smoke Tests', () => {
       expect(content.includes('dc-admin-portal-page')).toBe(true);
     });
 
-    it('verifies BlockchainReceiptModal uses clean light tokens and discloses prototype SHA-256 scope honestly', () => {
+    it('verifies BlockchainReceiptModal uses warm parchment tokens and discloses prototype SHA-256 scope honestly', () => {
       const fs = require('fs');
       const path = require('path');
       const modalPath = path.join(__dirname, 'components', 'BlockchainReceiptModal.jsx');
@@ -356,7 +356,8 @@ describe('DisasterChain Core Smoke Tests', () => {
       expect(content.includes('TXN-881204')).toBe(false);
       expect(content.includes('0xa41c7b89')).toBe(false);
       expect(content.includes('DisasterLedger.sol')).toBe(true);
-      expect(content.includes('var(--dc-surface-2, #F8FAFC)')).toBe(true);
+      expect(content.includes('var(--dc-surface-2, #EFE9DC)')).toBe(true);
+      expect(content.includes('var(--dc-forest, #263F35)')).toBe(true);
     });
 
     it('verifies StatCard uses warm parchment and forest-green tokens', () => {
@@ -392,7 +393,7 @@ describe('DisasterChain Core Smoke Tests', () => {
       const content = fs.readFileSync(navPath, 'utf8');
 
       expect(content.includes('dc-sidebar-transparency')).toBe(true);
-      expect(content.includes("to: '/transparency'")).toBe(true);
+      expect(content.includes('to="/transparency"')).toBe(true);
       expect(content.includes("t('nav.transparencyLedger'")).toBe(true);
     });
 

@@ -34,15 +34,6 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
   const [showWitnessFeed, setShowWitnessFeed] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
     if (targetIncident?._id) {
       setCurrentStatus(targetIncident.status || 'Pending');
       setCurrentVerificationStatus(targetIncident.verificationStatus || 'Received');
@@ -79,18 +70,23 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
     }
   }, [witnessLocationAllowed]);
 
+  useEffect(() => {
+    if ((isOpen !== undefined && !isOpen) || !targetIncident) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, targetIncident, onClose]);
+
   if ((isOpen !== undefined && !isOpen) || !targetIncident) return null;
 
-  const rawLat = targetIncident.latitude ?? targetIncident.coordinates?.latitude;
-  const rawLng = targetIncident.longitude ?? targetIncident.coordinates?.longitude;
-  const parsedLat = Number(rawLat);
-  const parsedLng = Number(rawLng);
-  const hasCoords = rawLat != null && rawLng != null && !isNaN(parsedLat) && !isNaN(parsedLng);
-  const googleMapsUrl = hasCoords
-    ? `https://www.google.com/maps/search/?api=1&query=${parsedLat},${parsedLng}`
-    : targetIncident.location
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(typeof targetIncident.location === 'string' ? targetIncident.location : targetIncident.location?.address || '')}`
-    : null;
+  const rawLat = targetIncident.latitude ?? targetIncident.coordinates?.latitude ?? targetIncident.location?.coordinates?.[1];
+  const rawLng = targetIncident.longitude ?? targetIncident.coordinates?.longitude ?? targetIncident.location?.coordinates?.[0];
+  const latNum = Number(rawLat);
+  const lngNum = Number(rawLng);
+  const hasCoords = rawLat != null && rawLng != null && Number.isFinite(latNum) && Number.isFinite(lngNum);
+  const googleMapsUrl = hasCoords ? `https://www.google.com/maps/search/?api=1&query=${latNum},${lngNum}` : null;
 
   const isOriginalReporter =
     (user?._id && targetIncident.reportedBy && String(user._id) === String(targetIncident.reportedBy)) ||
@@ -182,32 +178,32 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
     reader.readAsDataURL(file);
   };
 
-  // Status visual styles (high contrast readable badges)
+  // Status visual styles
   const getVerificationBadge = (vStatus) => {
     switch (vStatus) {
       case 'Officially Verified':
-        return { bg: '#ECFDF5', border: '#0F766E', color: '#0F766E', label: 'Officially Verified', icon: 'shield' };
+        return { bg: 'rgba(79, 128, 96, 0.14)', border: 'var(--dc-safe, #4F8060)', color: 'var(--dc-forest, #263F35)', label: 'Officially Verified', icon: 'shield' };
       case 'Community Corroborated':
-        return { bg: '#F5F3FF', border: '#6D28D9', color: '#6D28D9', label: 'Community Corroborated', icon: 'user' };
+        return { bg: 'rgba(114, 98, 122, 0.14)', border: '#72627A', color: '#53445B', label: 'Community Corroborated', icon: 'user' };
       case 'Under Verification':
-        return { bg: '#FFFBEB', border: '#B45309', color: '#B45309', label: 'Under Verification', icon: 'activity' };
+        return { bg: 'rgba(195, 138, 53, 0.14)', border: 'var(--dc-warning, #C38A35)', color: '#8A5D16', label: 'Under Verification', icon: 'activity' };
       case 'Disputed':
-        return { bg: '#FFF7ED', border: '#C2410C', color: '#C2410C', label: 'Disputed Incident', icon: 'warning' };
+        return { bg: 'rgba(184, 111, 82, 0.15)', border: 'var(--dc-clay, #B86F52)', color: '#8C4B32', label: 'Disputed Incident', icon: 'warning' };
       case 'Rejected':
-        return { bg: '#FEF2F2', border: '#DC2626', color: '#DC2626', label: 'Rejected Report', icon: 'close' };
+        return { bg: 'rgba(201, 75, 75, 0.14)', border: 'var(--dc-emergency, #C94B4B)', color: '#991B1B', label: 'Rejected Report', icon: 'close' };
       case 'Duplicate / Merged':
-        return { bg: '#F1F5F9', border: '#64748B', color: '#475569', label: 'Duplicate / Merged', icon: 'copy' };
+        return { bg: 'var(--dc-surface-2, #EFE9DC)', border: 'var(--border-medium)', color: 'var(--dc-text-secondary, #65706B)', label: 'Duplicate / Merged', icon: 'copy' };
       default:
-        return { bg: '#EFF6FF', border: '#0284C7', color: '#0369A1', label: 'Report Received', icon: 'bell' };
+        return { bg: 'rgba(93, 137, 144, 0.14)', border: 'var(--dc-water, #5D8990)', color: '#375A60', label: 'Report Received', icon: 'bell' };
     }
   };
 
   const vBadge = getVerificationBadge(currentVerificationStatus);
   const scoreColor =
-    trustScore >= 70 ? '#0F766E' : trustScore >= 50 ? '#B45309' : '#DC2626';
+    trustScore >= 70 ? 'var(--dc-safe, #4F8060)' : trustScore >= 50 ? 'var(--dc-warning, #C38A35)' : 'var(--dc-emergency, #C94B4B)';
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label={targetIncident.title || 'Incident Details'}>
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
@@ -216,8 +212,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           maxHeight: '90vh',
           overflowY: 'auto',
           padding: '1.75rem',
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
+          background: 'var(--dc-elevated, #FFFDF8)',
+          border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
           boxShadow: 'var(--shadow-lg)',
         }}
       >
@@ -252,12 +248,12 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                 {t('common.status', 'STATUS')}: {currentStatus}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--dc-forest, #263F35)', lineHeight: 1.3 }}>
               {targetIncident.title}
             </h2>
           </div>
 
-          <button onClick={onClose} className="btn btn-ghost" style={{ padding: '0.4rem', color: 'var(--text-muted)' }}>
+          <button type="button" onClick={onClose} aria-label="Close incident dialog" className="btn btn-ghost" style={{ padding: '0.4rem', color: 'var(--dc-text-secondary, #65706B)' }}>
             <Icon name="close" size={20} />
           </button>
         </div>
@@ -265,8 +261,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {/* AI Trust Assessment & Score Strip */}
         <div
           style={{
-            background: '#F8FAFC',
-            border: '1px solid rgba(148, 163, 184, 0.18)',
+            background: 'var(--dc-surface-2, #EFE9DC)',
+            border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
             borderRadius: 'var(--radius-md)',
             padding: '1rem 1.25rem',
             marginBottom: '1.25rem',
@@ -283,11 +279,10 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                 width: '56px',
                 height: '56px',
                 borderRadius: '50%',
-                background: `conic-gradient(${scoreColor} ${trustScore * 3.6}deg, rgba(255,255,255,0.08) 0deg)`,
+                background: `conic-gradient(${scoreColor} ${trustScore * 3.6}deg, rgba(30,39,37,0.1) 0deg)`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: `0 0 15px ${scoreColor}33`,
               }}
             >
               <div
@@ -295,11 +290,11 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                   width: '44px',
                   height: '44px',
                   borderRadius: '50%',
-                  background: '#FFFFFF',
+                  background: 'var(--dc-elevated, #FFFDF8)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#0F172A',
+                  color: 'var(--dc-forest, #263F35)',
                   fontWeight: 800,
                   fontSize: '0.95rem',
                 }}
@@ -308,13 +303,13 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--dc-text-secondary, #65706B)' }}>
                 Explainable Incident Trust Score
               </div>
               <div style={{ fontSize: '0.95rem', fontWeight: 800, color: scoreColor }}>
                 {trustScore}/100 • {trustLevel}
               </div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--dc-text-secondary, #65706B)' }}>
                 Weighted multi-factor confidence rating
               </div>
             </div>
@@ -323,32 +318,32 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
             <div
               style={{
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                background: 'rgba(79, 128, 96, 0.12)',
+                border: '1px solid rgba(79, 128, 96, 0.35)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '0.45rem 0.75rem',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0F766E' }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--dc-safe, #4F8060)' }}>
                 {witnessStats.confirmedCount || 0}
               </div>
-              <div style={{ fontSize: '0.68rem', color: '#0F766E' }}>Witness Confirmations</div>
+              <div style={{ fontSize: '0.68rem', color: 'var(--dc-forest, #263F35)' }}>Witness Confirmations</div>
             </div>
 
             <div
               style={{
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'rgba(201, 75, 75, 0.1)',
+                border: '1px solid rgba(201, 75, 75, 0.35)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '0.45rem 0.75rem',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#f87171' }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--dc-emergency, #C94B4B)' }}>
                 {witnessStats.disputedCount || 0}
               </div>
-              <div style={{ fontSize: '0.68rem', color: '#B91C1C' }}>Disputed Reports</div>
+              <div style={{ fontSize: '0.68rem', color: '#7F1D1D' }}>Disputed Reports</div>
             </div>
           </div>
         </div>
@@ -357,18 +352,18 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {targetIncident.aiEvidenceSummary && (
           <div
             style={{
-              background: 'rgba(99, 102, 241, 0.08)',
-              border: '1px solid rgba(99, 102, 241, 0.25)',
+              background: 'rgba(93, 137, 144, 0.1)',
+              border: '1px solid rgba(93, 137, 144, 0.3)',
               borderRadius: 'var(--radius-md)',
               padding: '0.85rem 1rem',
               marginBottom: '1.25rem',
               fontSize: '0.82rem',
               lineHeight: 1.5,
-              color: '#1E293B',
+              color: 'var(--dc-text, #1E2725)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', fontWeight: 700, color: '#0F2942' }}>
-              <Icon name="activity" size={14} color="#818cf8" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', fontWeight: 700, color: 'var(--dc-forest, #263F35)' }}>
+              <Icon name="activity" size={14} color="var(--dc-forest, #263F35)" />
               <span>AI Evidence Synthesis</span>
             </div>
             {typeof targetIncident.aiEvidenceSummary === 'object'
@@ -379,18 +374,18 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
 
         {/* Category & Description */}
         <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '0.84rem', color: '#0F2942', fontWeight: 700, marginBottom: '0.4rem' }}>
+          <div style={{ fontSize: '0.84rem', color: 'var(--dc-earth-green, #496B5A)', fontWeight: 700, marginBottom: '0.4rem' }}>
             {t('common.category', 'Category:')} {targetIncident.type}
           </div>
           <div
             style={{
-              background: '#F8FAFC',
-              border: '1px solid var(--border-subtle)',
+              background: 'var(--dc-surface, #F8F5EE)',
+              border: '1px solid var(--border-subtle, rgba(30, 39, 37, 0.1))',
               borderRadius: 'var(--radius-md)',
               padding: '1.15rem',
               lineHeight: 1.6,
               fontSize: '0.9rem',
-              color: 'var(--text-primary)',
+              color: 'var(--dc-text, #1E2725)',
             }}
           >
             {targetIncident.description}
@@ -400,8 +395,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {/* Location & Navigation */}
         <div
           style={{
-            background: '#F8FAFC',
-            border: '1px solid var(--border-subtle)',
+            background: 'var(--dc-surface-2, #EFE9DC)',
+            border: '1px solid var(--border-subtle, rgba(30, 39, 37, 0.1))',
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1.15rem',
             marginBottom: '1.25rem',
@@ -413,9 +408,12 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Icon name="map-pin" size={16} color="#0F2942" />
-            <span style={{ fontSize: '0.86rem', color: '#0F172A' }}>
-              <strong>{t('common.location', 'Location:')} </strong> {typeof targetIncident.location === 'string' ? targetIncident.location : targetIncident.location?.address || 'Sector'}
+            <Icon name="map-pin" size={16} color="var(--dc-forest, #263F35)" />
+            <span style={{ fontSize: '0.86rem', color: 'var(--dc-text, #1E2725)' }}>
+              <strong>{t('common.location', 'Location:')} </strong>{' '}
+              {typeof targetIncident.location === 'string'
+                ? targetIncident.location
+                : targetIncident.location?.address || 'Sector'}
             </span>
           </div>
 
@@ -424,10 +422,10 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
               href={googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-outline btn-sm"
+              className="btn btn-secondary btn-sm"
               style={{ fontSize: '0.78rem' }}
             >
-              <Icon name="compass" size={13} color="#0F2942" />
+              <Icon name="compass" size={13} color="var(--dc-forest, #263F35)" />
               <span>{t('shelters.getDirections', 'Maps View')}</span>
             </a>
           )}
@@ -443,14 +441,16 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
             fontSize: '0.8rem',
           }}
         >
-          <div style={{ background: '#F8FAFC', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-            <span style={{ color: 'var(--text-muted)' }}>{t('incidents.reportedBy', 'Reported By:')} </span>
-            <strong style={{ color: '#0F172A' }}>{targetIncident.reporterName || 'Anonymous Student'}</strong>
+          <div style={{ background: 'var(--dc-surface, #F8F5EE)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('incidents.reportedBy', 'Reported By:')} </span>
+            <strong style={{ color: 'var(--dc-text, #1E2725)' }}>{targetIncident.reporterName || 'Community Reporter'}</strong>
           </div>
-          <div style={{ background: '#F8FAFC', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-            <span style={{ color: 'var(--text-muted)' }}>{t('incidents.submittedAt', 'Submitted:')} </span>
-            <strong style={{ color: '#0F172A' }}>
-              {new Date(targetIncident.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+          <div style={{ background: 'var(--dc-surface, #F8F5EE)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ color: 'var(--dc-text-secondary, #65706B)' }}>{t('incidents.submittedAt', 'Submitted:')} </span>
+            <strong style={{ color: 'var(--dc-text, #1E2725)' }}>
+              {targetIncident.createdAt
+                ? new Date(targetIncident.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                : 'Timestamp unavailable'}
             </strong>
           </div>
         </div>
@@ -458,8 +458,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {/* NEARBY WITNESS VERIFICATION WORKFLOW */}
         <div
           style={{
-            background: '#F8FAFC',
-            border: '1px solid #CBD5E1',
+            background: 'var(--dc-surface, #F8F5EE)',
+            border: '1px solid var(--border-strong, rgba(73, 107, 90, 0.3))',
             borderRadius: 'var(--radius-md)',
             padding: '1.25rem',
             marginBottom: '1.25rem',
@@ -467,17 +467,17 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Icon name="user" size={16} color="#0F2942" />
-              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0F2942', margin: 0 }}>
+              <span style={{ fontSize: '1.1rem' }}>👁️</span>
+              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--dc-forest, #263F35)', margin: 0 }}>
                 Nearby Civilian Witness Verification
               </h3>
             </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--dc-text-secondary, #65706B)' }}>
               Proximity Privacy Protected
             </span>
           </div>
 
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
+          <p style={{ fontSize: '0.82rem', color: 'var(--dc-text-secondary, #65706B)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
             Are you currently in or near this area? Help emergency responders and the community confirm or clarify this situation.
             Failure to confirm does not prove an incident is fake.
           </p>
@@ -485,12 +485,12 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           {isOriginalReporter ? (
             <div
               style={{
-                background: 'rgba(245, 158, 11, 0.1)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
+                background: 'rgba(195, 138, 53, 0.12)',
+                border: '1px solid rgba(195, 138, 53, 0.35)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '0.75rem 1rem',
                 fontSize: '0.8rem',
-                color: '#fbbf24',
+                color: '#8A5D16',
               }}
             >
               🔒 <strong>Original Reporter Guard:</strong> You submitted this incident. To protect against self-reinforcing bias, original reporters cannot independently corroborate their own incident reports.
@@ -498,12 +498,12 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
           ) : hasWitnessedLocally ? (
             <div
               style={{
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                background: 'rgba(79, 128, 96, 0.12)',
+                border: '1px solid rgba(79, 128, 96, 0.35)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '0.75rem 1rem',
                 fontSize: '0.82rem',
-                color: '#0F766E',
+                color: 'var(--dc-forest, #263F35)',
               }}
             >
               ✅ {witnessFeedback || 'Your witness response has been securely recorded. Thank you for keeping your community informed!'}
@@ -524,7 +524,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
 
               {/* Photo Upload & Location Permission */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem', fontSize: '0.78rem' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', color: 'var(--dc-text-secondary, #65706B)' }}>
                   <input
                     type="checkbox"
                     checked={witnessLocationAllowed}
@@ -554,14 +554,14 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                   <img
                     src={witnessPhoto}
                     alt="Witness preview"
-                    style={{ width: '60px', height: '40px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #38bdf8' }}
+                    style={{ width: '60px', height: '40px', objectFit: 'cover', borderRadius: '4px', border: '1px solid var(--dc-earth-green, #496B5A)' }}
                   />
-                  <span style={{ fontSize: '0.75rem', color: '#0284C7' }}>Supporting photograph attached</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--dc-forest, #263F35)' }}>Supporting photograph attached</span>
                   <button
                     type="button"
                     onClick={() => setWitnessPhoto('')}
                     className="btn btn-ghost"
-                    style={{ padding: '0.1rem 0.35rem', fontSize: '0.72rem', color: '#f87171' }}
+                    style={{ padding: '0.1rem 0.35rem', fontSize: '0.72rem', color: 'var(--dc-emergency, #C94B4B)' }}
                   >
                     Remove
                   </button>
@@ -577,8 +577,9 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                   className="btn btn-primary"
                   style={{
                     flex: '1 1 180px',
-                    background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-                    borderColor: '#10b981',
+                    background: 'var(--dc-safe, #4F8060)',
+                    borderColor: 'var(--dc-safe, #4F8060)',
+                    color: '#FFFDF8',
                     fontSize: '0.84rem',
                     fontWeight: 700,
                   }}
@@ -593,8 +594,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                   className="btn btn-secondary"
                   style={{
                     flex: '1 1 180px',
-                    borderColor: 'rgba(239, 68, 68, 0.4)',
-                    color: '#f87171',
+                    borderColor: 'rgba(201, 75, 75, 0.45)',
+                    color: 'var(--dc-emergency, #C94B4B)',
                     fontSize: '0.84rem',
                     fontWeight: 700,
                   }}
@@ -604,7 +605,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
               </div>
 
               {witnessFeedback && (
-                <div style={{ marginTop: '0.65rem', fontSize: '0.78rem', color: witnessFeedback.includes('Thank') ? '#34d399' : '#f87171' }}>
+                <div style={{ marginTop: '0.65rem', fontSize: '0.78rem', color: witnessFeedback.includes('Thank') ? 'var(--dc-safe, #4F8060)' : 'var(--dc-emergency, #C94B4B)' }}>
                   {witnessFeedback}
                 </div>
               )}
@@ -613,12 +614,12 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
 
           {/* Toggle Witness Log */}
           {witnessList.length > 0 && (
-            <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(148, 163, 184, 0.15)' }}>
+            <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }}>
               <button
                 type="button"
                 onClick={() => setShowWitnessFeed(!showWitnessFeed)}
                 className="btn btn-ghost btn-sm"
-                style={{ fontSize: '0.75rem', color: 'var(--cyan)', padding: 0 }}
+                style={{ fontSize: '0.75rem', color: 'var(--dc-forest, #263F35)', padding: 0 }}
               >
                 {showWitnessFeed ? 'Hide Witness Records ▲' : `View ${witnessList.length} Independent Witness Statements ▼`}
               </button>
@@ -629,8 +630,8 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                     <div
                       key={w._id || idx}
                       style={{
-                        background: 'rgba(2, 6, 23, 0.5)',
-                        border: '1px solid rgba(148, 163, 184, 0.12)',
+                        background: 'var(--dc-elevated, #FFFDF8)',
+                        border: '1px solid var(--border-subtle)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '0.5rem 0.75rem',
                         fontSize: '0.76rem',
@@ -640,14 +641,14 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
                       }}
                     >
                       <div>
-                        <span style={{ fontWeight: 700, color: w.verificationType === 'confirmed' ? '#34d399' : '#f87171', marginRight: '0.5rem' }}>
+                        <span style={{ fontWeight: 700, color: w.verificationType === 'confirmed' ? 'var(--dc-safe, #4F8060)' : 'var(--dc-emergency, #C94B4B)', marginRight: '0.5rem' }}>
                           {w.verificationType === 'confirmed' ? '✓ Confirmed' : '⚠ Disputed'}
                         </span>
-                        <span style={{ color: 'var(--text-secondary)' }}>
+                        <span style={{ color: 'var(--dc-text, #1E2725)' }}>
                           {w.statement ? `"${w.statement}"` : 'Direct witness observation'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--dc-text-secondary, #65706B)' }}>
                         {w.approximateDistanceKm ? `~${w.approximateDistanceKm} km away` : 'Proximity verified'}
                       </div>
                     </div>
@@ -662,14 +663,14 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
         {isAdminOrResponder && (
           <div
             style={{
-              background: 'rgba(99, 102, 241, 0.08)',
-              border: '1px solid rgba(99, 102, 241, 0.25)',
+              background: 'var(--dc-surface-2, #EFE9DC)',
+              border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
               borderRadius: 'var(--radius-md)',
               padding: '1rem',
               marginBottom: '1.25rem',
             }}
           >
-            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0F2942', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--dc-forest, #263F35)', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
               🛡️ {t('admin.adminTitle', 'Responder / Admin Status Management')}
             </div>
 
@@ -688,7 +689,7 @@ const IncidentDetailModal = ({ isOpen = true, onClose, incident, item, onStatusU
             </div>
 
             {updateMsg && (
-              <div style={{ fontSize: '0.78rem', color: '#0F766E', marginTop: '0.5rem' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--dc-safe, #4F8060)', marginTop: '0.5rem' }}>
                 ✓ {updateMsg}
               </div>
             )}

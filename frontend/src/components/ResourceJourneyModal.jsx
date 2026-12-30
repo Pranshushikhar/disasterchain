@@ -1,39 +1,64 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from '../i18n/i18n';
 import Icon from './Icons';
 
 const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) => {
   const { t } = useTranslation();
   const targetData = resourceData || item;
+
+  useEffect(() => {
+    if ((isOpen !== undefined && !isOpen) || !targetData) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, targetData, onClose]);
+
   if ((isOpen !== undefined && !isOpen) || !targetData) return null;
 
   const steps = [
-    { title: '1. Donated & Registered', desc: `Donated by ${targetData.donor || 'Relief Donor'}`, date: 'Day 1 - 09:00 AM', status: 'completed' },
-    { title: '2. Cryptographic Block Verification', desc: `Block Hash: ${targetData.blockchainTransactionId || 'TXN-881204'}`, date: 'Day 1 - 09:15 AM', status: 'completed' },
-    { title: '3. Received at Central Warehouse', desc: 'Inspection & inventory intake at Logistics Hub', date: 'Day 1 - 02:30 PM', status: 'completed' },
-    { title: '4. Dispatched to Shelter / Relief Zone', desc: `In-transit to ${targetData.destination || 'Campus Shelter'}`, date: 'Day 2 - 08:00 AM', status: targetData.status === 'In Transit' || targetData.status === 'Delivered' || targetData.status === 'Fully Distributed' ? 'completed' : 'active' },
-    { title: '5. Distributed to Victims', desc: `Verified handover of ${targetData.quantity || '500'} ${targetData.unit || 'units'}`, date: 'Day 2 - 04:00 PM', status: targetData.status === 'Fully Distributed' || targetData.status === 'Distributed' ? 'completed' : 'pending' },
+    { title: '1. Donated & Registered', desc: `Donated by ${targetData.donor || 'Relief Donor'}`, date: 'Stage 1', status: 'completed' },
+    {
+      title: '2. Prototype Ledger Recording (SHA-256)',
+      desc: `Ledger Ref: ${targetData.blockchainTransactionId || 'Pending ledger sync'}`,
+      date: 'Stage 2',
+      status: targetData.blockchainTransactionId ? 'completed' : 'active',
+    },
+    { title: '3. Received at Central Warehouse', desc: 'Inspection & inventory intake at Logistics Hub', date: 'Stage 3', status: 'completed' },
+    { title: '4. Dispatched to Shelter / Relief Zone', desc: `In-transit to ${targetData.destination || 'Campus Shelter'}`, date: 'Stage 4', status: targetData.status === 'In Transit' || targetData.status === 'Delivered' || targetData.status === 'Fully Distributed' ? 'completed' : 'active' },
+    { title: '5. Distributed to Beneficiaries', desc: `Verified handover of ${targetData.quantity || 'Unrecorded'} ${targetData.unit || 'units'}`, date: 'Stage 5', status: targetData.status === 'Fully Distributed' || targetData.status === 'Distributed' ? 'completed' : 'pending' },
   ];
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '640px' }}>
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label={targetData.resourceName || 'Resource Journey'}>
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: '640px',
+          background: 'var(--dc-elevated, #FFFDF8)',
+          border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <div>
             <span className="badge badge-blockchain" style={{ marginBottom: '0.4rem' }}>
               ⛓️ {t('resources.resourceJourney', 'RESOURCE JOURNEY TRACKER')}
             </span>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 800 }}>
+            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--dc-forest, #263F35)' }}>
               {targetData.resourceName || 'Relief Supplies'}
             </h2>
-            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              Tracking ID: <strong style={{ fontFamily: 'var(--font-mono)' }}>{targetData.donationId || targetData.distributionId || 'REL-1042'}</strong>
+            <div style={{ fontSize: '0.85rem', color: 'var(--dc-text-secondary, #65706B)' }}>
+              Tracking ID: <strong style={{ fontFamily: 'var(--font-mono)' }}>{targetData.donationId || targetData.distributionId || 'Pending ID'}</strong>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="btn btn-ghost"
-            style={{ padding: '0.4rem', color: 'var(--text-muted)' }}
+            aria-label="Close journey modal"
+            style={{ padding: '0.4rem', color: 'var(--dc-text-secondary, #65706B)' }}
           >
             <Icon name="close" size={20} />
           </button>
@@ -49,7 +74,7 @@ const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) =>
               top: '12px',
               bottom: '12px',
               width: '2px',
-              background: 'linear-gradient(to bottom, #10b981, #6366f1, #334155)',
+              background: 'linear-gradient(to bottom, var(--dc-safe, #4F8060), var(--dc-earth-green, #496B5A), rgba(30,39,37,0.18))',
             }}
           />
 
@@ -59,7 +84,6 @@ const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) =>
 
             return (
               <div key={idx} style={{ marginBottom: '1.25rem', position: 'relative' }}>
-                {/* Node dot */}
                 <div
                   style={{
                     position: 'absolute',
@@ -68,27 +92,26 @@ const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) =>
                     width: '16px',
                     height: '16px',
                     borderRadius: '50%',
-                    background: isCompleted ? '#10b981' : isActive ? '#6366f1' : '#334155',
-                    border: '3px solid #FFFFFF',
-                    boxShadow: isActive ? '0 0 10px #6366f1' : isCompleted ? '0 0 8px rgba(16, 185, 129, 0.4)' : 'none',
+                    background: isCompleted ? 'var(--dc-safe, #4F8060)' : isActive ? 'var(--dc-earth-green, #496B5A)' : '#B8BEB9',
+                    border: '3px solid var(--dc-elevated, #FFFDF8)',
                   }}
                 />
 
                 <div
                   style={{
-                    background: '#F8FAFC',
-                    border: `1px solid ${isActive ? 'rgba(99, 102, 241, 0.45)' : 'var(--border-subtle)'}`,
+                    background: 'var(--dc-surface-2, #EFE9DC)',
+                    border: `1px solid ${isActive ? 'var(--border-strong, rgba(73, 107, 90, 0.35))' : 'var(--border-subtle, rgba(30, 39, 37, 0.08))'}`,
                     borderRadius: 'var(--radius-md)',
                     padding: '0.85rem 1.1rem',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                    <strong style={{ fontSize: '0.92rem', color: isCompleted ? '#34d399' : isActive ? '#818cf8' : 'var(--text-secondary)' }}>
+                    <strong style={{ fontSize: '0.92rem', color: isCompleted ? 'var(--dc-forest, #263F35)' : isActive ? 'var(--dc-earth-green, #496B5A)' : 'var(--dc-text-secondary, #65706B)' }}>
                       {step.title}
                     </strong>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{step.date}</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--dc-text-secondary, #65706B)' }}>{step.date}</span>
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--dc-text, #1E2725)' }}>
                     {step.desc}
                   </div>
                 </div>
@@ -100,19 +123,19 @@ const ResourceJourneyModal = ({ isOpen = true, onClose, resourceData, item }) =>
         {/* Cryptographic Verification Proof */}
         <div
           style={{
-            background: 'rgba(99, 102, 241, 0.1)',
-            border: '1px solid rgba(99, 102, 241, 0.3)',
+            background: 'var(--dc-surface, #F8F5EE)',
+            border: '1px solid var(--border-medium, rgba(30, 39, 37, 0.14))',
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1rem',
             fontSize: '0.82rem',
-            color: 'var(--text-secondary)',
+            color: 'var(--dc-text-secondary, #65706B)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <span style={{ color: '#0F2942', fontWeight: 700 }}>⛓️ {t('transparency.proof', 'Immutable Verification Proof:')}</span>
+            <span style={{ color: 'var(--dc-forest, #263F35)', fontWeight: 700 }}>⛓️ {t('transparency.proof', 'Prototype Ledger Verification Reference (SHA-256 DB Log):')}</span>
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: '#1E293B', wordBreak: 'break-all' }}>
-            {targetData.blockchainTransactionId || '0x7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069'}
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--dc-text, #1E2725)', wordBreak: 'break-all' }}>
+            {targetData.blockchainTransactionId || 'Not yet linked to prototype SHA-256 ledger'}
           </div>
         </div>
 
