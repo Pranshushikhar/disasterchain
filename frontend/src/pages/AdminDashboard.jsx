@@ -355,9 +355,9 @@ const AdminDashboard = () => {
       {actionNotice && (
         <div
           style={{
-            background: 'rgba(16, 185, 129, 0.15)',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
-            color: '#34d399',
+            background: 'rgba(79, 128, 96, 0.14)',
+            border: '1px solid rgba(79, 128, 96, 0.38)',
+            color: 'var(--dc-forest, #263F35)',
             padding: '0.85rem 1.25rem',
             borderRadius: 'var(--radius-md)',
             marginBottom: '1.5rem',
@@ -395,6 +395,8 @@ const AdminDashboard = () => {
           return (
             <button
               key={tab.id}
+              id={`dc-admin-tab-${tab.id}`}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`btn ${isTabActive ? 'btn-primary' : 'btn-ghost'}`}
               style={{

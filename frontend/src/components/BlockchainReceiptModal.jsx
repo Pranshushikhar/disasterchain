@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../i18n/i18n';
 import Icon from './Icons';
 
@@ -6,6 +6,15 @@ const BlockchainReceiptModal = ({ isOpen = true, onClose, record, item }) => {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const targetRecord = record || item;
+
+  useEffect(() => {
+    if ((isOpen !== undefined && !isOpen) || !targetRecord) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, targetRecord, onClose]);
 
   if ((isOpen !== undefined && !isOpen) || !targetRecord) return null;
 

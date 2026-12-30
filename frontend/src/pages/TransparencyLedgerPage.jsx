@@ -85,27 +85,27 @@ export default function TransparencyLedgerPage() {
         setVerifyError(res?.message || 'Verification failed: record not found.');
       }
     } catch (err) {
-      // Local fallback verification against loaded records
+      // Local fallback lookup only when backend integrity verification endpoint is unreachable
       const clean = verifyInput.trim().toLowerCase();
       const match = records.find(
         (r) => r.transactionId?.toLowerCase() === clean || r.blockHash?.toLowerCase() === clean
       );
       if (match) {
         setVerifyResult({
-          isValid: true,
-          blockNumber: match.blockNumber || 1001,
+          isValid: false,
+          blockNumber: match.blockNumber || null,
           transactionId: match.transactionId,
           blockHash: match.blockHash,
-          previousBlockHash: match.previousBlockHash || '0x0000000000000000000000000000000000000000000000000000000000000000',
-          signature: match.signature,
-          signatureValid: true,
-          algorithm: 'SHA-256',
-          proofLevel: 'Cryptographically Verified (Tamper-Evident)',
+          previousBlockHash: match.previousBlockHash || null,
+          signature: match.signature || null,
+          signatureValid: false,
+          algorithm: 'SHA-256 (Offline Cache Lookup)',
+          proofLevel: 'Cached Record Lookup Only — Live Server Hash Verification Unreachable',
           verifiedAt: new Date(),
           record: match,
         });
       } else {
-        setVerifyError('No cryptographic block found matching the provided transaction ID or hash.');
+        setVerifyError('Unable to reach server verification endpoint and no matching cached block was found.');
       }
     } finally {
       setVerifying(false);
