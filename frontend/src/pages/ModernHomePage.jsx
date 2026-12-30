@@ -63,8 +63,8 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
       currentHour < 12
         ? t('common.goodMorning', 'Good morning')
         : currentHour < 17
-        ? t('common.goodAfternoon', 'Good afternoon')
-        : t('common.goodEvening', 'Good evening');
+          ? t('common.goodAfternoon', 'Good afternoon')
+          : t('common.goodEvening', 'Good evening');
 
     const rawName = user?.name || user?.username || '';
     const cleanName = typeof rawName === 'string' ? rawName.trim().split(' ')[0] : '';
@@ -259,8 +259,8 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
                     {feelsLike != null
                       ? `${t('weather.feelsLike', 'Feels like')} ${feelsLike}°C`
                       : weatherLoading
-                      ? t('common.syncing', 'Syncing Open-Meteo telemetry...')
-                      : t('weather.sourceOpenMeteo', 'Open-Meteo live telemetry')}
+                        ? t('common.syncing', 'Syncing Open-Meteo telemetry...')
+                        : t('weather.sourceOpenMeteo', 'Open-Meteo live telemetry')}
                   </span>
                 </div>
               </div>
@@ -361,20 +361,20 @@ export default function ModernHomePage({ onOpenSos, onOpenIncident, refreshKey }
             </button>
           </div>
 
-            <Suspense
-              fallback={
-                <div className="dc-map-preview-leaflet-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--dc-text-secondary, #65706B)', fontSize: '0.86rem' }}>
-                  {t('map.loadingMap', 'Loading interactive regional map...')}
-                </div>
-              }
-            >
-              <HomeRegionMap
-                coords={coords}
-                locationName={locationName}
-                shelters={shelters}
-                incidents={incidents}
-              />
-            </Suspense>
+          <Suspense
+            fallback={
+              <div className="dc-map-preview-leaflet-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--dc-text-secondary, #65706B)', fontSize: '0.86rem' }}>
+                {t('map.loadingMap', 'Loading interactive regional map...')}
+              </div>
+            }
+          >
+            <HomeRegionMap
+              coords={coords}
+              locationName={locationName}
+              shelters={shelters}
+              incidents={incidents}
+            />
+          </Suspense>
         </section>
 
         {/* ===================================================================
